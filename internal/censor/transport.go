@@ -279,18 +279,25 @@ func (r *runner) quic(ctx context.Context, host string) probe.Result {
 		TLSConfig: &tls.Config{ServerName: host, NextProtos: []string{"h3"}, MinVersion: tls.VersionTLS13, RootCAs: quicRoots},
 	})
 	res.Detail = ip.String()
-	switch {
-	case err != nil && ctx.Err() != nil:
-		res.Reason = "interrupted during the QUIC handshake"
-	case err == nil:
+	if err == nil {
 		qc.Abort(nil)
-		res.Status, res.Reason = probe.Yes, "QUIC handshake completed: HTTP/3 is reachable"
-	case isX509(err):
-		res.Status, res.Reason = probe.No, "invalid certificate in the QUIC handshake"
-	case errors.Is(err, context.DeadlineExceeded) || netx.IsTimeout(err):
-		res.Status, res.Reason = probe.No, "no QUIC answer on UDP "+quicPort+": blocked, filtered or not offered"
-	default:
-		res.Status, res.Reason = probe.No, "QUIC handshake failed: "+describe(err)
 	}
+	res.Status, res.Reason = quicOutcome(err, ctx.Err() != nil)
 	return res
+}
+
+func quicOutcome(err error, interrupted bool) (probe.Status, string) {
+	switch {
+	case err != nil && interrupted:
+		return probe.Unknown, "interrupted during the QUIC handshake"
+	case err == nil:
+		return probe.Yes, "QUIC handshake completed: HTTP/3 is reachable"
+	case isX509(err):
+		return probe.No, "invalid certificate in the QUIC handshake"
+	case errors.Is(err, context.DeadlineExceeded) || netx.IsTimeout(err):
+		return probe.No, "no QUIC answer on UDP " + quicPort + ": blocked, filtered or not offered"
+	case netx.Short(err) != "":
+		return probe.No, "no QUIC answer on UDP " + quicPort + ": " + netx.Short(err)
+	}
+	return probe.No, "QUIC handshake failed: " + describe(err)
 }

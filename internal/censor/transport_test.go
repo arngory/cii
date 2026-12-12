@@ -13,7 +13,9 @@ import (
 	"math/big"
 	"net"
 	"net/netip"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -427,5 +429,30 @@ func TestFetchRecordsTheHostThatFailed(t *testing.T) {
 	ln.Close()
 	if o := r.fetchOnce(context.Background(), "http", target, false); o.Err == nil || o.Host != "127.0.0.1" {
 		t.Errorf("failed outcome = %+v", o)
+	}
+}
+
+func TestQUICOutcome(t *testing.T) {
+	sendErr := func(errno syscall.Errno) error {
+		return &net.OpError{Op: "write", Net: "udp", Err: os.NewSyscallError("sendto", errno)}
+	}
+	for name, c := range map[string]struct {
+		err         error
+		interrupted bool
+		status      probe.Status
+		reason      string
+	}{
+		"done":        {nil, false, probe.Yes, "QUIC handshake completed"},
+		"interrupted": {context.Canceled, true, probe.Unknown, "interrupted"},
+		"timeout":     {context.DeadlineExceeded, false, probe.No, "no QUIC answer on UDP 443: blocked"},
+		"no route":    {sendErr(syscall.ENETUNREACH), false, probe.No, "no QUIC answer on UDP 443: network unreachable"},
+		"refused":     {sendErr(syscall.ECONNREFUSED), false, probe.No, "no QUIC answer on UDP 443: connection refused"},
+		"certificate": {x509.UnknownAuthorityError{}, false, probe.No, "invalid certificate in the QUIC handshake"},
+		"peer error":  {errors.New("peer closed connection: CRYPTO_ERROR"), false, probe.No, "QUIC handshake failed: peer closed connection"},
+	} {
+		status, reason := quicOutcome(c.err, c.interrupted)
+		if status != c.status || !strings.HasPrefix(reason, c.reason) {
+			t.Errorf("%s = %s %q, want %s %q…", name, status, reason, c.status, c.reason)
+		}
 	}
 }
