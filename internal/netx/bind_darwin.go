@@ -2,7 +2,6 @@ package netx
 
 import (
 	"net"
-	"net/netip"
 	"strings"
 	"syscall"
 
@@ -14,13 +13,8 @@ func deviceControl(iface string) (controlFunc, error) {
 	if err != nil {
 		return nil, err
 	}
-	return func(network, address string, c syscall.RawConn) error {
+	return func(network, _ string, c syscall.RawConn) error {
 		v6 := strings.HasSuffix(network, "6")
-		if !strings.HasSuffix(network, "4") && !v6 {
-			if ap, err := netip.ParseAddrPort(address); err == nil {
-				v6 = ap.Addr().Is6() && !ap.Addr().Is4In6()
-			}
-		}
 		var serr error
 		if err := c.Control(func(fd uintptr) {
 			if v6 {

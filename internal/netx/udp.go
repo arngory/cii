@@ -20,10 +20,7 @@ func (n *Net) ListenUDP(module string) (*UDPConn, error) {
 	if n.proxied {
 		return nil, ErrProxyRaw
 	}
-	network, local := n.opts.Family.network("udp"), ":0"
-	if s := n.opts.Source; s.IsValid() {
-		local = net.JoinHostPort(s.String(), "0")
-	}
+	network, local := n.udpLocal()
 	pc, err := (&net.ListenConfig{Control: n.control()}).ListenPacket(context.Background(), network, local)
 	if err != nil {
 		return nil, err

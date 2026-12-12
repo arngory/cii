@@ -163,6 +163,8 @@ func routeCheck(n *netx.Net) probe.Result {
 	case !ok || n.Options().Iface == "":
 	case n.BoundDevice() != "":
 		route.Reason += "; sockets are bound to " + n.BoundDevice()
+	case n.DeviceError() != nil:
+		route.Reason += "; only the source address is bound (" + n.DeviceError().Error() + "), so the kernel may still route by destination"
 	default:
 		route.Reason += "; only the source address is bound, so the kernel may still route by destination"
 	}
