@@ -14,10 +14,10 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Validate tag
@@ -53,7 +53,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.1
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
           PATH="$PATH:$(go env GOPATH)/bin" packaging/build-packages.sh "$TAG"
 
       - name: Checksums and package manager manifests
@@ -64,13 +64,13 @@ jobs:
           (cd dist && sha256sum cii* *.mmdb.gz data-manifest.json DATA-NOTICE.txt THIRD_PARTY_LICENSES.txt > SHA256SUMS)
           packaging/render-manifests.sh "$TAG"
 
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: "dist/*"
 
       - name: Attest the SBOM for the binaries
         continue-on-error: true
-        uses: actions/attest-sbom@v2
+        uses: actions/attest-sbom@v4
         with:
           subject-path: "dist/cii-*"
           sbom-path: dist/cii.cdx.json
@@ -133,11 +133,12 @@ jobs:
       - name: Attest the container image
         if: steps.image.outputs.digest != ''
         continue-on-error: true
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
 
       - name: Update the Homebrew formula and Scoop manifest in the repository
         continue-on-error: true
