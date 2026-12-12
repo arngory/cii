@@ -72,7 +72,7 @@ Default command only:
 
 Common flags:
   -4 / -6            IPv4 or IPv6 only (default: both)
-  --iface NAME       bind outgoing connections to this interface's address
+  --iface NAME       leave through this interface: sockets are bound to it on Linux and macOS, elsewhere to its address
   --source ADDR      bind outgoing connections to this local address
   --proxy URL[,URL]  http://, https:// or socks5:// proxy for HTTP traffic; several URLs check each exit side by side
   --dns SERVER       resolver for the checks instead of the system one: quad9, cznic, cloudflare, google, adguard (DNS over TLS),
@@ -257,7 +257,7 @@ func (c *common) options(f netx.Family) (netx.Options, error) {
 		if err != nil {
 			return o, err
 		}
-		o.Source = a
+		o.Source, o.Iface = a, c.iface
 	}
 	return o, nil
 }

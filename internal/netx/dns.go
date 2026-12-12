@@ -186,7 +186,7 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 		if deadline, ok := ctx.Deadline(); ok && i < len(candidates)-1 {
 			try, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
 		}
-		d := net.Dialer{Timeout: n.opts.Timeout}
+		d := net.Dialer{Timeout: n.opts.Timeout, Control: n.control()}
 		if src.IsValid() {
 			if base == "tcp" {
 				d.LocalAddr = &net.TCPAddr{IP: src.AsSlice()}

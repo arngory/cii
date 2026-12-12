@@ -54,6 +54,7 @@ type Options struct {
 	UserAgent string
 	Transport http.RoundTripper
 	DNS       *DNSServer
+	Iface     string
 }
 
 func DefaultUserAgent() string {
@@ -71,6 +72,9 @@ type Net struct {
 	resolvedMu sync.Mutex
 	resolver   *net.Resolver
 	dnsLast    atomic.Value
+	device     string
+	deviceCtl  controlFunc
+	deviceErr  error
 }
 
 func firstEnv(keys ...string) string {
@@ -112,12 +116,15 @@ func New(opts Options, policy *Policy, led *ledger.Ledger) *Net {
 	if opts.UserAgent == "" {
 		opts.UserAgent = DefaultUserAgent()
 	}
-	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second}
+	n := &Net{opts: opts, policy: policy, ledger: led, proxied: opts.Proxy != nil || envProxy(), resolver: net.DefaultResolver}
+	if opts.Iface != "" {
+		n.bindDevice(opts.Iface)
+	}
+	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second, Control: n.control()}
 	if opts.Source.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: opts.Source.AsSlice()}
 	}
 	toProxy := *d
-	n := &Net{opts: opts, policy: policy, ledger: led, proxied: opts.Proxy != nil || envProxy(), resolver: net.DefaultResolver}
 	if opts.DNS != nil {
 		n.resolver = &net.Resolver{PreferGo: true, Dial: n.dnsDial}
 		d.Resolver = n.resolver

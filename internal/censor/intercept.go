@@ -159,5 +159,12 @@ func routeCheck(n *netx.Net) probe.Result {
 	default:
 		route.Status, route.Reason = probe.Yes, "no tunnel on "+ifc.Name
 	}
+	switch {
+	case !ok || n.Options().Iface == "":
+	case n.BoundDevice() != "":
+		route.Reason += "; sockets are bound to " + n.BoundDevice()
+	default:
+		route.Reason += "; only the source address is bound, so the kernel may still route by destination"
+	}
 	return route
 }

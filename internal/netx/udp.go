@@ -1,6 +1,7 @@
 package netx
 
 import (
+	"context"
 	"net"
 	"net/netip"
 	"sync"
@@ -19,16 +20,15 @@ func (n *Net) ListenUDP(module string) (*UDPConn, error) {
 	if n.proxied {
 		return nil, ErrProxyRaw
 	}
-	network := n.opts.Family.network("udp")
-	var local *net.UDPAddr
+	network, local := n.opts.Family.network("udp"), ":0"
 	if s := n.opts.Source; s.IsValid() {
-		local = &net.UDPAddr{IP: s.AsSlice()}
+		local = net.JoinHostPort(s.String(), "0")
 	}
-	c, err := net.ListenUDP(network, local)
+	pc, err := (&net.ListenConfig{Control: n.control()}).ListenPacket(context.Background(), network, local)
 	if err != nil {
 		return nil, err
 	}
-	return &UDPConn{n: n, module: module, conn: c, allowed: map[netip.Addr]bool{}}, nil
+	return &UDPConn{n: n, module: module, conn: pc.(*net.UDPConn), allowed: map[netip.Addr]bool{}}, nil
 }
 
 func (c *UDPConn) Allow(host string, ip netip.Addr) error {

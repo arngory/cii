@@ -53,7 +53,7 @@ An `m` after the number (`2m`) hides addresses and the provider. Enter alone run
 | `-4`, `-6` | IPv4 only or IPv6 only |
 | `--dns SERVER` | the resolver for the checks instead of the system one: `quad9`, `cznic` (CZ.NIC ODVR), `cloudflare`, `google`, `adguard` over DNS-over-TLS; an address such as `192.0.2.53` for plain DNS; `tls://ADDRESS#NAME` for your own DNS-over-TLS. The censorship checks still test the system resolver; see [CONFIG.md](CONFIG.md#dns) |
 | `--proxy URL[,URL…]` | check through a proxy (`http://`, `https://`, `socks5://`); several URLs give several exits side by side |
-| `--iface NAME`, `--source ADDR` | leave through this interface or local address |
+| `--iface NAME`, `--source ADDR` | leave through this interface or local address. With `--iface` on Linux and macOS the sockets are bound to the interface itself (`SO_BINDTODEVICE`, `IP_BOUND_IF`), so traffic leaves through it even when the default route points elsewhere; where that is not available only the interface's address is bound, and the `Source interface` line says so. The ICMP tracing of `cii route` binds the address only |
 | `--catalog LIST` | regional service catalogues: `auto` (by country), `all`, `none` or codes like `JP,EU` |
 | `--timeout DUR` | per-request timeout, `10s` by default |
 | `--offline` | no network: interface addresses and local databases |
