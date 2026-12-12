@@ -2,6 +2,7 @@ package netx
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"syscall"
@@ -57,6 +58,10 @@ func (n *Net) bindDevice(iface string) {
 		}
 	}
 	if err != nil {
+		var errno syscall.Errno
+		if errors.As(err, &errno) {
+			err = errno
+		}
 		n.deviceErr = err
 		return
 	}

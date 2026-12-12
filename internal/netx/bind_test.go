@@ -65,6 +65,10 @@ func TestBindToDevice(t *testing.T) {
 	if missing.device != "" || missing.DeviceError() == nil {
 		t.Errorf("a missing interface was bound: %q, %v", missing.device, missing.DeviceError())
 	}
+	withSource := New(Options{Family: IPv4, Timeout: time.Second, Iface: "cii-no-such-if0", Source: netip.MustParseAddr("127.0.0.1")}, policy, ledger.New())
+	if note := withSource.DeviceNote(); strings.Contains(note, "127.0.0.1") || !strings.Contains(note, "only the source address is bound (") {
+		t.Errorf("the note leaks the source address past --mask: %q", note)
+	}
 	if c, err := missing.Dial(context.Background(), "m", "tcp", ln.Addr().String()); err != nil {
 		t.Errorf("the fallback to the source address should still dial: %v", err)
 	} else {
