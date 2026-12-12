@@ -3,12 +3,11 @@ package netx
 import (
 	"context"
 	"net"
+	"net/netip"
 	"syscall"
 )
 
 type controlFunc = func(network, address string, c syscall.RawConn) error
-
-func (n *Net) BoundDevice() string { return n.device }
 
 func (n *Net) DeviceError() error { return n.deviceErr }
 
@@ -35,6 +34,16 @@ func (n *Net) udpLocal() (network, addr string) {
 		addr = net.JoinHostPort(n.opts.Source.String(), "0")
 	}
 	return network, addr
+}
+
+func (n *Net) systemDial(ctx context.Context, network, address string) (net.Conn, error) {
+	d := net.Dialer{Timeout: n.opts.Timeout}
+	if host, _, err := net.SplitHostPort(address); err == nil {
+		if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
+			d.Control = n.control()
+		}
+	}
+	return d.DialContext(ctx, network, address)
 }
 
 func (n *Net) bindDevice(iface string) {
