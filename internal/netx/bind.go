@@ -12,6 +12,16 @@ func (n *Net) BoundDevice() string { return n.device }
 
 func (n *Net) DeviceError() error { return n.deviceErr }
 
+func (n *Net) DeviceNote() string {
+	switch {
+	case n.device != "":
+		return "sockets are bound to " + n.device
+	case n.deviceErr != nil:
+		return "only the source address is bound (" + n.deviceErr.Error() + "), so the kernel may still route by destination"
+	}
+	return ""
+}
+
 func (n *Net) control() controlFunc {
 	if n.device == "" {
 		return nil

@@ -266,9 +266,9 @@ var deviceWarned sync.Map
 
 func newNet(opts netx.Options, policy *netx.Policy, led *ledger.Ledger) *netx.Net {
 	n := netx.New(opts, policy, led)
-	if err := n.DeviceError(); err != nil && n.BoundDevice() == "" {
+	if n.DeviceError() != nil {
 		if _, done := deviceWarned.LoadOrStore(opts.Iface, true); !done {
-			fmt.Fprintf(os.Stderr, "cii: --iface %s: only the source address is bound (%v), so the kernel may still route by destination\n", opts.Iface, err)
+			warn("cii: --iface " + opts.Iface + ": " + n.DeviceNote())
 		}
 	}
 	return n

@@ -261,6 +261,8 @@ func must(rules []netx.Rule, err error) []netx.Rule {
 }
 
 func TestNewNetWarnsOnceAboutAFailedDeviceBinding(t *testing.T) {
+	deviceWarned.Clear()
+	t.Cleanup(deviceWarned.Clear)
 	old := os.Stderr
 	rd, wr, _ := os.Pipe()
 	os.Stderr = wr
@@ -274,5 +276,26 @@ func TestNewNetWarnsOnceAboutAFailedDeviceBinding(t *testing.T) {
 	buf.ReadFrom(rd)
 	if got := buf.String(); strings.Count(got, "--iface cii-no-such-if1: only the source address is bound (") != 1 {
 		t.Errorf("stderr = %q", got)
+	}
+}
+
+func TestWarningsWaitForTheLiveScreen(t *testing.T) {
+	old := os.Stderr
+	rd, wr, _ := os.Pipe()
+	os.Stderr = wr
+	holdWarnings()
+	warn("first")
+	holdWarnings()
+	warn("second")
+	releaseWarnings()
+	early := len(stderrHold.pending)
+	releaseWarnings()
+	warn("third")
+	wr.Close()
+	os.Stderr = old
+	var buf bytes.Buffer
+	buf.ReadFrom(rd)
+	if early != 2 || buf.String() != "first\nsecond\nthird\n" {
+		t.Errorf("held %d, stderr = %q", early, buf.String())
 	}
 }

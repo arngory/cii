@@ -81,6 +81,8 @@ var analysisRU = map[string]string{
 	"Traffic is split between exits by protocol.":                                                                                                                             "Трафик разделён между выходами по протоколу.",
 	"Blocked by name (SNI or Host), not by address: %s":                                                                                                                       "Блокируются по имени (SNI или Host), а не по адресу: %s",
 	"The addresses themselves answer; only connections that carry the name are cut.":                                                                                          "Сами адреса отвечают; обрываются только соединения, в которых названо имя.",
+	"QUIC handshake broke off: %s":                                                                                                                                            "Рукопожатие QUIC оборвалось: %s",
+	"The server answered over UDP 443, but the handshake did not complete: something on the path may be tampering with QUIC.":                                                 "Сервер ответил по UDP 443, но рукопожатие не завершилось: что-то на пути может вмешиваться в QUIC.",
 	"QUIC to %s failed while %s worked":                                                                                                                                       "QUIC к %s не прошёл, а к %s прошёл",
 	"UDP 443 itself gets through; that server or its network does not answer QUIC from here. Browsers fall back to TCP for it.":                                               "Сам UDP 443 проходит; этот сервер или его сеть не отвечает по QUIC отсюда. Браузеры перейдут для него на TCP.",
 	"QUIC (HTTP/3) does not get through: %s":                                                                                                                                  "QUIC (HTTP/3) не проходит: %s",
@@ -424,7 +426,7 @@ func leadingNumber(s string) int {
 }
 
 func (a *analysis) transport(r *Report) {
-	var named, quicDown, quicUp []string
+	var named, quicDown, quicUp, quicBroken []string
 	for _, res := range r.Censor {
 		switch {
 		case strings.HasPrefix(res.Reason, "blocked by SNI") || strings.HasPrefix(res.Reason, "blocked by Host header"):
@@ -433,8 +435,10 @@ func (a *analysis) transport(r *Report) {
 				named = append(named, host)
 			}
 		case res.Group != censor.Transport && res.Group != censor.Local:
-		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No:
+		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No && strings.HasPrefix(res.Reason, "no QUIC answer"):
 			quicDown = append(quicDown, strings.TrimPrefix(res.Service, "QUIC "))
+		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No:
+			quicBroken = append(quicBroken, strings.TrimPrefix(res.Service, "QUIC ")+": "+res.Reason)
 		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.Yes:
 			quicUp = append(quicUp, strings.TrimPrefix(res.Service, "QUIC "))
 		case res.Service == "Interface MTU":
@@ -459,6 +463,10 @@ func (a *analysis) transport(r *Report) {
 	}
 	if len(named) > 0 {
 		a.add(Warn, a.t("Blocked by name (SNI or Host), not by address: %s", strings.Join(named, ", ")), a.t("The addresses themselves answer; only connections that carry the name are cut."))
+	}
+	if len(quicBroken) > 0 {
+		a.add(Warn, a.t("QUIC handshake broke off: %s", strings.Join(quicBroken, "; ")),
+			a.t("The server answered over UDP 443, but the handshake did not complete: something on the path may be tampering with QUIC."))
 	}
 	switch {
 	case len(quicDown) > 0 && len(quicUp) > 0:

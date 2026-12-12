@@ -316,6 +316,13 @@ func TestAnalyzeTransport(t *testing.T) {
 	if all := analysed(t, quicOnly, "ru"); !strings.Contains(all, "QUIC (HTTP/3) не проходит: www.example.org, www.example.net") || strings.Contains(all, "example.com") {
 		t.Errorf("every target failed:\n%s", all)
 	}
+	tampered := &Report{Tool: Tool{Name: "cii"}, IPv4: &Host{Address: "203.0.113.7"}, Censor: []probe.Result{
+		{Group: censor.Transport, Service: "QUIC www.example.org", Status: probe.No, Reason: "invalid certificate in the QUIC handshake"},
+		{Group: censor.Transport, Service: "QUIC www.example.net", Status: probe.Yes}}}
+	out = analysed(t, tampered, "en")
+	if !strings.Contains(out, "warn | QUIC handshake broke off: www.example.org: invalid certificate in the QUIC handshake") || strings.Contains(out, "failed while") {
+		t.Errorf("a certificate failure was explained away as a quiet server:\n%s", out)
+	}
 	r.Censor = []probe.Result{
 		{Group: censor.Transport, Service: "NAT (STUN)", Status: probe.No, Reason: "no answer from STUN servers: UDP is blocked or filtered"},
 		{Group: censor.Local, Service: "Interface MTU", Status: probe.Yes, Reason: "1500 on eth0"},
