@@ -262,6 +262,18 @@ func (c *common) options(f netx.Family) (netx.Options, error) {
 	return o, nil
 }
 
+var deviceWarned sync.Map
+
+func newNet(opts netx.Options, policy *netx.Policy, led *ledger.Ledger) *netx.Net {
+	n := netx.New(opts, policy, led)
+	if err := n.DeviceError(); err != nil && n.BoundDevice() == "" {
+		if _, done := deviceWarned.LoadOrStore(opts.Iface, true); !done {
+			fmt.Fprintf(os.Stderr, "cii: --iface %s: only the source address is bound (%v), so the kernel may still route by destination\n", opts.Iface, err)
+		}
+	}
+	return n
+}
+
 func (c *common) dnsServer() (*netx.DNSServer, error) {
 	spec := c.dns
 	if spec == "" {
@@ -612,7 +624,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 			if opts, err := t.c.options(f); err != nil {
 				h.addr = ipdetect.Address{Error: err.Error()}
 			} else {
-				n = netx.New(opts, policy, led)
+				n = newNet(opts, policy, led)
 				h.addr = ipdetect.Detect(ctx, n, f, ipdetect.Options{Providers: providers, Offline: c.offline, Iface: c.iface, Source: opts.Source})
 			}
 			if h.addr.Address.IsValid() {
@@ -667,7 +679,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 			if err != nil {
 				s.update(func() { s.route = &route.Report{Method: "none", Note: "skipped: " + err.Error()} })
 			} else {
-				routeNet = netx.New(opts, policy, led)
+				routeNet = newNet(opts, policy, led)
 			}
 		}
 		if routeNet != nil {
@@ -686,7 +698,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 				benchOpts.Net, benchOpts.Iperf = false, false
 				skipped = "network tests skipped: " + err.Error()
 			} else {
-				benchNet = netx.New(opts, policy, led)
+				benchNet = newNet(opts, policy, led)
 			}
 		}
 		progress := benchProgress(&c, s, screen)
@@ -1388,7 +1400,7 @@ func dataUpdate(ctx context.Context, c *common, ids []string) error {
 		return err
 	}
 	led := ledger.New()
-	n := netx.New(opts, policy, led)
+	n := newNet(opts, policy, led)
 	var failed int
 	for _, s := range srcs {
 		fmt.Printf("%-18s ", s.ID)
@@ -1488,7 +1500,7 @@ func cmdCensor(ctx context.Context, args []string) error {
 	defer dbs.Close()
 	opts.Locate = locator(dbs)
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "censor", mask: c.mask, dbs: dbs, led: led, censor: censor.Placeholders(opts)}
 	screen := startScreen(&c, s)
 	defer screen.stop()
@@ -1551,7 +1563,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		return err
 	}
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "bench", mask: c.mask, led: led}
 	screen := startScreen(&c, s)
 	defer screen.stop()
@@ -1657,7 +1669,7 @@ func cmdRoute(ctx context.Context, args []string) error {
 	defer dbs.Close()
 	opts.ASN = asnLookup(dbs)
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "route", mask: c.mask, dbs: dbs, led: led}
 	screen := startScreen(&c, s)
 	defer screen.stop()

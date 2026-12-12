@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"github.com/arngory/cii/internal/ledger"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -257,4 +258,21 @@ func must(rules []netx.Rule, err error) []netx.Rule {
 		panic(err)
 	}
 	return rules
+}
+
+func TestNewNetWarnsOnceAboutAFailedDeviceBinding(t *testing.T) {
+	old := os.Stderr
+	rd, wr, _ := os.Pipe()
+	os.Stderr = wr
+	opts := netx.Options{Family: netx.IPv4, Source: netip.MustParseAddr("127.0.0.1"), Iface: "cii-no-such-if1"}
+	newNet(opts, netx.NewPolicy(), ledger.New())
+	newNet(opts, netx.NewPolicy(), ledger.New())
+	newNet(netx.Options{Family: netx.IPv4}, netx.NewPolicy(), ledger.New())
+	wr.Close()
+	os.Stderr = old
+	var buf bytes.Buffer
+	buf.ReadFrom(rd)
+	if got := buf.String(); strings.Count(got, "--iface cii-no-such-if1: only the source address is bound (") != 1 {
+		t.Errorf("stderr = %q", got)
+	}
 }
