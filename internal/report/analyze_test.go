@@ -299,15 +299,22 @@ func TestAnalyzeTransport(t *testing.T) {
 	out := analysed(t, r, "en")
 	for _, want := range []string{
 		"info | NAT is symmetric |", "info | Carrier-grade NAT: the public address is shared with other subscribers |",
-		"info | UDP leaves through another address than HTTP |", "info | QUIC (HTTP/3) does not get through: www.example.org |",
+		"info | UDP leaves through another address than HTTP |", "info | QUIC to www.example.org failed while www.example.net worked | UDP 443 itself gets through",
 		"info | Interface MTU is 1420 on wg0 |", "warn | Blocked by name (SNI or Host), not by address: blocked.example |",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q missing:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "www.example.net") || strings.Count(out, "blocked.example") != 2 {
-		t.Errorf("a working QUIC target or a repeated host was reported:\n%s", out)
+	if strings.Contains(out, "QUIC (HTTP/3) does not get through") || strings.Count(out, "blocked.example") != 2 {
+		t.Errorf("QUIC was called blocked while a target worked, or a host was repeated:\n%s", out)
+	}
+	quicOnly := &Report{Tool: Tool{Name: "cii"}, IPv4: &Host{Address: "203.0.113.7"}, Censor: []probe.Result{
+		{Group: censor.Transport, Service: "QUIC www.example.org", Status: probe.No, Reason: "no QUIC answer on UDP 443"},
+		{Group: censor.Transport, Service: "QUIC www.example.net", Status: probe.No, Reason: "no QUIC answer on UDP 443"},
+		{Group: censor.Transport, Service: "QUIC www.example.com", Status: probe.Unknown, Reason: "interrupted during the QUIC handshake"}}}
+	if all := analysed(t, quicOnly, "ru"); !strings.Contains(all, "QUIC (HTTP/3) не проходит: www.example.org, www.example.net") || strings.Contains(all, "example.com") {
+		t.Errorf("every target failed:\n%s", all)
 	}
 	r.Censor = []probe.Result{
 		{Group: censor.Transport, Service: "NAT (STUN)", Status: probe.No, Reason: "no answer from STUN servers: UDP is blocked or filtered"},
