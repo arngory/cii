@@ -292,6 +292,8 @@ func TestAnalyzeTransport(t *testing.T) {
 		probe.Result{Group: censor.Transport, Service: "QUIC www.example.org", Status: probe.No, Reason: "no QUIC answer on UDP 443: blocked, filtered or not offered"},
 		probe.Result{Group: censor.Transport, Service: "QUIC www.example.net", Status: probe.Yes},
 		probe.Result{Group: censor.Local, Service: "Interface MTU", Status: probe.Yes, Reason: "1420 on wg0"},
+		probe.Result{Group: censor.Transport, Service: "Path MTU", Status: probe.Partial, Detail: "192.0.2.1",
+			Reason: "1372 bytes; larger packets vanish without an ICMP notice, so path MTU discovery cannot work (black hole)"},
 		probe.Result{Group: censor.DPI, Service: "blocked.example HTTPS", Status: probe.No,
 			Reason: "blocked by SNI: TLS handshake connection reset, while the same address answers a handshake without the name"},
 		probe.Result{Group: censor.DPI, Service: "blocked.example HTTP", Status: probe.No,
@@ -301,6 +303,7 @@ func TestAnalyzeTransport(t *testing.T) {
 		"info | NAT is symmetric |", "info | Carrier-grade NAT: the public address is shared with other subscribers |",
 		"info | UDP leaves through another address than HTTP |", "info | QUIC to www.example.org failed while www.example.net worked | UDP 443 itself gets through",
 		"info | Interface MTU is 1420 on wg0 |", "warn | Blocked by name (SNI or Host), not by address: blocked.example |",
+		"warn | Large packets vanish on the way: path MTU is 1372 bytes | No ICMP notice comes back",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q missing:\n%s", want, out)
@@ -327,10 +330,23 @@ func TestAnalyzeTransport(t *testing.T) {
 		{Group: censor.Transport, Service: "NAT (STUN)", Status: probe.No, Reason: "no answer from STUN servers: UDP is blocked or filtered"},
 		{Group: censor.Local, Service: "Interface MTU", Status: probe.Yes, Reason: "1500 on eth0"},
 		{Group: censor.Local, Service: "Interface MTU", Status: probe.Yes, Reason: "9000 on eth1"},
+		{Group: censor.Transport, Service: "Path MTU", Status: probe.Yes, Reason: "1500 bytes: full-size packets get through"},
 	}
 	ru := analysed(t, r, "ru")
 	if !strings.Contains(ru, "warn | UDP не проходит: не ответил ни один STUN-сервер") || strings.Contains(ru, "MTU") {
 		t.Errorf("blocked UDP or a full-size MTU:\n%s", ru)
+	}
+	for reason, want := range map[string]string{
+		"1400 bytes; larger packets get an ICMP \"too big\" notice (MTU 1400), so path MTU discovery works": "info | MTU пути — 1400 байт | Что-то по пути",
+		"1400 bytes; larger packets do not get through":                                                     "info | MTU пути — 1400 байт |",
+		"1420 bytes, the MTU of wg0 itself":                                                                 "",
+		"1400 bytes, as much as this host sends":                                                            "",
+	} {
+		pm := &Report{Tool: Tool{Name: "cii"}, IPv4: &Host{Address: "203.0.113.7"}, Censor: []probe.Result{{Group: censor.Transport, Service: "Path MTU", Status: probe.Yes, Reason: reason}}}
+		got := analysed(t, pm, "ru")
+		if want == "" && strings.Contains(got, "MTU") || want != "" && !strings.Contains(got, want) {
+			t.Errorf("path MTU %q:\n%s", reason, got)
+		}
 	}
 	screen := strings.Join(r.Screen(Style{Unicode: true, Width: 220}, "", nil), "\n")
 	if !strings.Contains(screen, "✗ Transport: NAT (STUN) no answer from STUN servers") {

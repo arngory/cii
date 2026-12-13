@@ -67,7 +67,7 @@ Usage:
   cii version
 
 Default command only:
-  --no-censor        skip censorship checks (DNS, Telegram, connectivity, NAT and QUIC; DPI and geoblock with --extended)
+  --no-censor        skip censorship checks (DNS, Telegram, connectivity, NAT, QUIC and path MTU; DPI and geoblock with --extended)
   --bench            also run the benchmark after the checks: disk, CPU, Cloudflare speed, iperf3
 
 Common flags:

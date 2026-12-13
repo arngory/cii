@@ -296,7 +296,7 @@ func TestQUICOverLoopback(t *testing.T) {
 
 func TestTransportRules(t *testing.T) {
 	rules := Rules(Options{Modes: []string{"transport"}})
-	want := map[string]bool{"stun.cloudflare.com": true, "stun.l.google.com": true, "www.google.com": true, "www.cloudflare.com": true}
+	want := map[string]bool{"stun.cloudflare.com": true, "stun.l.google.com": true, "www.google.com": true, "www.cloudflare.com": true, "1.1.1.1": true, "2606:4700:4700::1111": true}
 	for _, r := range rules {
 		if !want[r.Pattern] || r.Module != Module || r.Purpose == "" {
 			t.Errorf("unexpected rule %+v", r)

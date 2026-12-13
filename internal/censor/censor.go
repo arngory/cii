@@ -187,6 +187,9 @@ func Rules(opts Options) []netx.Rule {
 		for _, host := range quicTargets {
 			add(host, "QUIC reachability check (handshake on UDP "+quicPort+")")
 		}
+		for _, fam := range []netx.Family{netx.IPv4, netx.IPv6} {
+			add(mtuTargets[fam], "path MTU check (ICMP echo without fragmentation)")
+		}
 	}
 	if modes["telegram"] {
 		for _, dc := range telegramDCs {

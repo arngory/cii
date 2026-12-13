@@ -70,6 +70,10 @@ var analysisRU = map[string]string{
 	"The resolver passes your subnet on to name servers (ECS)":                                                                                "Резолвер передаёт вашу подсеть серверам имён (ECS)",
 	"The sites' name servers learn the network a query came from, though not the exact address.":                                              "Серверы имён сайтов узнают сеть, из которой пришёл запрос, но не точный адрес.",
 	"Interface MTU is %s": "MTU интерфейса — %s",
+	"Large packets vanish on the way: path MTU is %d bytes": "Крупные пакеты пропадают по пути: MTU пути — %d байт",
+	"No ICMP notice comes back, so path MTU discovery cannot work: TCP connections can hang on large transfers unless something clamps MSS. An interface or tunnel MTU no larger than this avoids it.": "Уведомление ICMP не возвращается, поэтому определение MTU пути не работает: TCP-соединения могут зависать на больших передачах, если MSS никто не ограничивает. Помогает MTU интерфейса или туннеля не больше этого значения.",
+	"Path MTU is %d bytes": "MTU пути — %d байт",
+	"Something on the way, such as a tunnel or PPPoE, carries smaller packets than the interface sends.":            "Что-то по пути, например туннель или PPPoE, пропускает пакеты меньше тех, что отправляет интерфейс.",
 	"Below 1500 there is a tunnel or PPPoE on the way; large packets are fragmented or rely on path MTU discovery.": "Меньше 1500 — на пути туннель или PPPoE; большие пакеты фрагментируются или зависят от определения MTU пути.",
 	"UDP does not get through: no STUN server answered":                                                             "UDP не проходит: не ответил ни один STUN-сервер",
 	"Calls, WireGuard, QUIC and peer-to-peer connections rely on UDP.":                                              "От UDP зависят звонки, WireGuard, QUIC и прямые соединения между узлами.",
@@ -445,6 +449,11 @@ func (a *analysis) transport(r *Report) {
 			if leadingNumber(res.Reason) < 1500 {
 				a.add(Info, a.t("Interface MTU is %s", res.Reason), a.t("Below 1500 there is a tunnel or PPPoE on the way; large packets are fragmented or rely on path MTU discovery."))
 			}
+		case res.Service == "Path MTU" && res.Status == probe.Partial:
+			a.add(Warn, a.t("Large packets vanish on the way: path MTU is %d bytes", leadingNumber(res.Reason)),
+				a.t("No ICMP notice comes back, so path MTU discovery cannot work: TCP connections can hang on large transfers unless something clamps MSS. An interface or tunnel MTU no larger than this avoids it."))
+		case res.Service == "Path MTU" && res.Status == probe.Yes && strings.Contains(res.Reason, ";") && leadingNumber(res.Reason) < 1500:
+			a.add(Info, a.t("Path MTU is %d bytes", leadingNumber(res.Reason)), a.t("Something on the way, such as a tunnel or PPPoE, carries smaller packets than the interface sends."))
 		case res.Service != "NAT (STUN)":
 		case res.Status == probe.No:
 			a.add(Warn, a.t("UDP does not get through: no STUN server answered"), a.t("Calls, WireGuard, QUIC and peer-to-peer connections rely on UDP."))

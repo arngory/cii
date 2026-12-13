@@ -43,16 +43,20 @@ const (
 )
 
 func (r *runner) transport(ctx context.Context) []probe.Result {
-	out := make([]probe.Result, 1+len(quicTargets))
+	out := make([]probe.Result, 2+len(quicTargets))
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		defer r.acquire()()
 		out[0] = r.nat(ctx)
 	})
+	wg.Go(func() {
+		defer r.acquire()()
+		out[1] = r.pathMTU(ctx)
+	})
 	for i, host := range quicTargets {
 		wg.Go(func() {
 			defer r.acquire()()
-			out[1+i] = r.quic(ctx, host)
+			out[2+i] = r.quic(ctx, host)
 		})
 	}
 	wg.Wait()
