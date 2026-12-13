@@ -27,13 +27,20 @@ type fakePath struct {
 	rounds      int
 	sent        int
 	lost        map[int]int
+	unsent      int
 }
 
 func (f *fakePath) round(_ context.Context, sizes []int) (mtuRound, error) {
 	f.rounds++
 	f.sent += len(sizes)
-	got := mtuRound{answered: map[int]bool{}, local: map[int]bool{}}
+	got := mtuRound{answered: map[int]bool{}, local: map[int]bool{}, sent: map[int]bool{}}
 	for _, s := range sizes {
+		if f.local == 0 || s <= f.local {
+			got.sent[s] = f.unsent == 0 || s < f.unsent
+			if !got.sent[s] {
+				continue
+			}
+		}
 		switch {
 		case f.local > 0 && s > f.local:
 			got.local[s] = true
@@ -100,6 +107,10 @@ func TestSearchMTU(t *testing.T) {
 		if status, reason := mtuVerdict(s, c.top, c.iface, c.datagram); status != c.status || !strings.HasPrefix(reason, c.reason) {
 			t.Errorf("%s: verdict = %s %q", c.name, status, reason)
 		}
+	}
+	cut := fakePath{path: 1500, unsent: 1400}
+	if s, _ := searchMTU(context.Background(), 1500, 576, cut.round); s.silent || s.best >= 1400 {
+		t.Errorf("sizes that never left were taken as lost: %+v", s)
 	}
 	silent := fakePath{path: 0}
 	if s, _ := searchMTU(context.Background(), 1500, 576, silent.round); s.best != 0 || silent.rounds != 1 {

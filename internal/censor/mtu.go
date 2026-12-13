@@ -41,6 +41,7 @@ const (
 type mtuRound struct {
 	answered  map[int]bool
 	local     map[int]bool
+	sent      map[int]bool
 	noticed   bool
 	noticeMTU int
 }
@@ -92,9 +93,10 @@ func searchMTU(ctx context.Context, top, floor int, round func(context.Context, 
 		}
 		maps.Copy(answered, got.answered)
 		for _, size := range sizes {
-			if got.local[size] {
+			switch {
+			case got.local[size]:
 				local[size] = true
-			} else {
+			case got.sent[size]:
 				out[size] = true
 			}
 		}
@@ -198,8 +200,8 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	switch {
 	case err != nil:
 		res.Reason = "send: " + describe(err)
-	case s.best == 0 && ctx.Err() != nil:
-		res.Reason = "interrupted before an echo reply"
+	case ctx.Err() != nil:
+		res.Reason = "interrupted during the search"
 	case s.best == 0:
 		res.Reason = "no echo reply: ICMP echo is filtered on the way"
 	default:
@@ -356,9 +358,8 @@ func (p *echoProber) patience() time.Duration {
 }
 
 func (p *echoProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
-	local := map[int]bool{}
+	local, sent := map[int]bool{}, map[int]bool{}
 	var sendErr error
-	sent := 0
 	for range mtuCopies {
 		for _, size := range sizes {
 			if local[size] || ctx.Err() != nil {
@@ -377,12 +378,12 @@ func (p *echoProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
 					sendErr = err
 				}
 			default:
-				sent++
+				sent[size] = true
 			}
 			time.Sleep(mtuGap)
 		}
 	}
-	if sent == 0 && sendErr != nil {
+	if len(sent) == 0 && sendErr != nil {
 		return mtuRound{}, sendErr
 	}
 	last := time.Now()
@@ -401,5 +402,5 @@ func (p *echoProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return mtuRound{answered: maps.Clone(p.answered), local: local, noticed: p.noticed, noticeMTU: p.noticeMTU}, nil
+	return mtuRound{answered: maps.Clone(p.answered), local: local, sent: sent, noticed: p.noticed, noticeMTU: p.noticeMTU}, nil
 }

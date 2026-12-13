@@ -424,10 +424,12 @@ func TestChosenResolverOverHTTPS(t *testing.T) {
 	cert, pool := testDNSCert(t)
 	var mu sync.Mutex
 	var protos, types []string
+	peers := map[string]bool{}
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query, _ := io.ReadAll(r.Body)
 		mu.Lock()
 		protos = append(protos, r.Proto)
+		peers[r.RemoteAddr] = true
 		types = append(types, r.Method+" "+r.URL.Path+" "+r.Header.Get("Content-Type")+" "+r.Host)
 		mu.Unlock()
 		w.Header().Set("Content-Type", dohMessage)
@@ -461,14 +463,14 @@ func TestChosenResolverOverHTTPS(t *testing.T) {
 	if types[0] != "POST /dns-query "+dohMessage+" dns.cii-test.example:"+port {
 		t.Errorf("request = %q", types[0])
 	}
-	connections := 0
+	recorded := 0
 	for _, e := range led.Entries() {
 		if e.Module == DNSModule && e.Proto == "doh" {
-			connections += e.Requests
+			recorded += e.Requests
 		}
 	}
-	if connections < 1 || connections >= len(protos) {
-		t.Errorf("%d queries over %d HTTPS connections: they should be reused: %+v", len(protos), connections, led.Entries())
+	if recorded != len(protos) || len(peers) >= len(protos) {
+		t.Errorf("%d queries over %d HTTPS connections, %d in the ledger: each query is recorded, connections are reused: %+v", len(protos), len(peers), recorded, led.Entries())
 	}
 
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "nope", http.StatusForbidden) })

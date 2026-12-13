@@ -104,7 +104,7 @@ Every server address is a network policy rule of the `dns` module: it shows in `
 - requests through a proxy are resolved by the proxy itself; connections that bypass it (hosts in `NO_PROXY`, HTTPS when only `HTTP_PROXY` is set) are resolved by the chosen server;
 - Spamhaus ZEN is not queried when the chosen server is public (all presets are): Spamhaus does not answer public resolvers. ZEN needs your own recursive resolver — give it as an address.
 
-Over DNS-over-HTTPS the queries go by POST (`application/dns-message`) over one HTTPS connection that is reused; in the ledger every new connection is one entry of the `dns` module with the protocol `doh`.
+Over DNS-over-HTTPS the queries go by POST (`application/dns-message`) over one HTTPS connection that is reused; in the ledger every query is one entry of the `dns` module with the protocol `doh`, and the policy is checked on every new connection.
 
 ## `route`
 

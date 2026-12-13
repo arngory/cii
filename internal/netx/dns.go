@@ -62,47 +62,38 @@ func ParseDNS(spec string) (*DNSServer, error) {
 		return nil, nil
 	}
 	bad := func() error { return fmt.Errorf("--dns %q: "+dnsForms, spec, strings.Join(DNSPresetNames(), ", ")) }
-	if p, ok := DNSPresets[strings.ToLower(spec)]; ok {
-		return &p, nil
+	scheme, rest := "", spec
+	for _, sch := range []string{"https://", "tls://"} {
+		if r, ok := strings.CutPrefix(spec, sch); ok {
+			scheme, rest = sch, r
+		}
 	}
-	if rest, ok := strings.CutPrefix(spec, "https://"); ok {
-		if p, ok := DNSPresets[strings.ToLower(rest)]; ok {
+	if p, ok := DNSPresets[strings.ToLower(rest)]; ok {
+		if scheme == "https://" {
 			p.Port, p.DoHPath = "443", "/dns-query"
-			return &p, nil
 		}
-		target, name, ok := strings.Cut(rest, "#")
-		if !ok || name == "" {
-			return nil, fmt.Errorf("--dns %q: DNS over HTTPS to an address needs the certificate name: https://ADDRESS[/PATH]#NAME", spec)
-		}
-		addr, path := target, "/dns-query"
-		from := 0
-		if strings.HasPrefix(target, "[") {
-			from = max(strings.Index(target, "]"), 0)
-		}
-		if k := strings.Index(target[from:], "/"); k >= 0 {
-			addr, path = target[:from+k], target[from+k:]
-		}
-		a, port, err := parseDNSAddr(addr)
-		if err != nil {
-			return nil, fmt.Errorf("--dns %q: %w", spec, err)
-		}
-		if port == "" {
-			port = "443"
-		}
-		return &DNSServer{Name: a.String(), Addrs: []netip.Addr{a}, Port: port, TLSName: name, DoHPath: path}, nil
+		return &p, nil
 	}
 	s := DNSServer{Port: "53"}
 	addr := spec
-	if rest, ok := strings.CutPrefix(spec, "tls://"); ok {
-		if p, ok := DNSPresets[strings.ToLower(rest)]; ok {
-			return &p, nil
-		}
-		var name string
-		addr, name, ok = strings.Cut(rest, "#")
+	if scheme != "" {
+		target, name, ok := strings.Cut(rest, "#")
 		if !ok || name == "" {
-			return nil, fmt.Errorf("--dns %q: DNS over TLS to an address needs the certificate name: tls://ADDRESS#NAME", spec)
+			form := map[string]string{"https://": "DNS over HTTPS to an address needs the certificate name: https://ADDRESS[/PATH]#NAME",
+				"tls://": "DNS over TLS to an address needs the certificate name: tls://ADDRESS#NAME"}[scheme]
+			return nil, fmt.Errorf("--dns %q: %s", spec, form)
 		}
-		s.Port, s.TLSName = "853", name
+		addr, s.Port, s.TLSName = target, "853", name
+		if scheme == "https://" {
+			from := 0
+			if strings.HasPrefix(target, "[") {
+				from = max(strings.Index(target, "]"), 0)
+			}
+			s.Port, s.DoHPath = "443", "/dns-query"
+			if k := strings.Index(target[from:], "/"); k >= 0 {
+				addr, s.DoHPath = target[:from+k], target[from+k:]
+			}
+		}
 	}
 	a, port, err := parseDNSAddr(addr)
 	if errors.Is(err, errDNSForm) {
@@ -189,13 +180,15 @@ func (s *DNSServer) ordered() []netip.Addr {
 	return out
 }
 
-func (n *Net) allowResolver(host, proto string) (Rule, error) {
+func (n *Net) allowResolver(host, proto string, record bool) (Rule, error) {
 	rule, ok := n.policy.Match(DNSModule, host)
 	if !ok {
 		n.ledger.Blocked(DNSModule, "not declared", normalizeHost(host), proto)
 		return rule, &BlockedError{Module: DNSModule, Host: host}
 	}
-	n.ledger.Request(DNSModule, rule.Purpose, ledgerHost(rule, host), proto)
+	if record {
+		n.ledger.Request(DNSModule, rule.Purpose, ledgerHost(rule, host), proto)
+	}
 	return rule, nil
 }
 
@@ -224,10 +217,10 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 	if strings.HasPrefix(network, "tcp") || s.TLSName != "" {
 		base = "tcp"
 	}
-	return n.resolverConn(ctx, base, nil)
+	return n.resolverConn(ctx, base, nil, true)
 }
 
-func (n *Net) resolverConn(ctx context.Context, base string, alpn []string) (net.Conn, error) {
+func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, record bool) (net.Conn, error) {
 	s := n.opts.DNS
 	candidates := n.dnsCandidates()
 	if len(candidates) == 0 {
@@ -240,7 +233,7 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string) (net
 			errs = append(errs, ctx.Err())
 			break
 		}
-		rule, err := n.allowResolver(a.String(), s.proto())
+		rule, err := n.allowResolver(a.String(), s.proto(), record)
 		if err != nil {
 			errs = append(errs, err)
 			continue

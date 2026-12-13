@@ -22,7 +22,7 @@ func (n *Net) dohHTTP() *http.Client {
 				return nil, errors.New("DNS over HTTPS: plain HTTP is not used")
 			},
 			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return n.resolverConn(ctx, "tcp", []string{"h2", "http/1.1"})
+				return n.resolverConn(ctx, "tcp", []string{"h2", "http/1.1"}, false)
 			},
 			ForceAttemptHTTP2:     true,
 			MaxIdleConns:          4,
@@ -46,6 +46,13 @@ func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 	req.Header.Set("Content-Type", dohMessage)
 	req.Header.Set("Accept", dohMessage)
 	req.Header.Set("User-Agent", n.opts.UserAgent)
+	candidates := n.dnsCandidates()
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("%s has no address of the source address family", s.Label())
+	}
+	if _, err := n.allowResolver(candidates[0].String(), s.proto(), true); err != nil {
+		return nil, err
+	}
 	resp, err := n.dohHTTP().Do(req)
 	if err != nil {
 		return nil, err
