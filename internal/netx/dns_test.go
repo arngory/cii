@@ -472,7 +472,21 @@ func TestChosenResolverOverHTTPS(t *testing.T) {
 	}
 
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "nope", http.StatusForbidden) })
-	if _, err := n.LookupHost(context.Background(), "m", "third.cii-test.example"); err == nil {
+	if _, err := n.LookupHost(context.Background(), "m", "name.cii-test.example"); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Error("an HTTP error from the DoH server was taken as an answer")
+	}
+	elsewhere := make(chan struct{}, 1)
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		select {
+		case elsewhere <- struct{}{}:
+		default:
+		}
+	}))
+	defer other.Close()
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/dns-query", http.StatusTemporaryRedirect)
+	})
+	if _, err := n.LookupHost(context.Background(), "m", "other.cii-test.example"); err == nil || len(elsewhere) > 0 {
+		t.Errorf("a redirect from the DoH server was followed: %v", err)
 	}
 }

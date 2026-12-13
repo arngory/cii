@@ -17,7 +17,10 @@ const dohMessage = "application/dns-message"
 
 func (n *Net) dohHTTP() *http.Client {
 	n.dohOnce.Do(func() {
-		n.doh = &http.Client{Transport: &http.Transport{
+		n.doh = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
+			DialContext: func(context.Context, string, string) (net.Conn, error) {
+				return nil, errors.New("DNS over HTTPS: plain HTTP is not used")
+			},
 			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				return n.resolverConn(ctx, "tcp", []string{"h2", "http/1.1"})
 			},
