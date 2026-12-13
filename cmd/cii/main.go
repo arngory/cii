@@ -76,7 +76,8 @@ Common flags:
   --source ADDR      bind outgoing connections to this local address
   --proxy URL[,URL]  http://, https:// or socks5:// proxy for HTTP traffic; several URLs check each exit side by side
   --dns SERVER       resolver for the checks instead of the system one: quad9, cznic, cloudflare, google, adguard (DNS over TLS),
-                     an address such as 192.0.2.53 (plain DNS) or tls://ADDRESS#NAME; censorship checks still test the system resolver
+                     https://quad9 and the like (DNS over HTTPS), an address such as 192.0.2.53 (plain DNS), tls://ADDRESS#NAME
+                     or https://ADDRESS[/PATH]#NAME; censorship checks still test the system resolver
   --timeout DUR      per-request timeout (default 10s)
   --offline          never touch the network (local interfaces + databases only)
   --quick            skip region, service and censorship checks
@@ -186,7 +187,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.iface, "iface", "", "interface")
 	fs.StringVar(&c.source, "source", "", "source address")
 	fs.StringVar(&c.proxy, "proxy", "", "proxy URL")
-	fs.StringVar(&c.dns, "dns", "", "resolver for the checks: system, "+strings.Join(netx.DNSPresetNames(), ", ")+", an address, or tls://ADDRESS#NAME")
+	fs.StringVar(&c.dns, "dns", "", "resolver for the checks: system, "+strings.Join(netx.DNSPresetNames(), ", ")+", https://PRESET, an address, tls://ADDRESS#NAME or https://ADDRESS[/PATH]#NAME")
 	fs.StringVar(&c.lang, "lang", "auto", "interface language: auto, en or ru")
 	fs.DurationVar(&c.timeout, "timeout", 10*time.Second, "per-request timeout")
 	fs.BoolVar(&c.offline, "offline", false, "no network")

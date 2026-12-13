@@ -73,6 +73,8 @@ type Net struct {
 	resolver   *net.Resolver
 	system     *net.Resolver
 	dnsLast    atomic.Value
+	dohOnce    sync.Once
+	doh        *http.Client
 	device     string
 	deviceCtl  controlFunc
 	deviceErr  error

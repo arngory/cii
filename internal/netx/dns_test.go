@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,8 +33,14 @@ func TestParseDNS(t *testing.T) {
 		"quad9": "Quad9 over TLS|9.9.9.9|853|dns.quad9.net", "CZNIC": "CZ.NIC ODVR over TLS|193.17.47.1|853|odvr.nic.cz",
 		"192.0.2.53": "192.0.2.53|192.0.2.53|53|", "192.0.2.53:5353": "192.0.2.53|192.0.2.53|5353|",
 		"[2001:db8::53]:53": "2001:db8::53|2001:db8::53|53|", "2001:db8::53": "2001:db8::53|2001:db8::53|53|", "[2001:db8::53]": "2001:db8::53|2001:db8::53|53|",
-		"tls://192.0.2.53#dns.example":          "192.0.2.53 over TLS|192.0.2.53|853|dns.example",
-		"tls://[2001:db8::53]:8853#dns.example": "2001:db8::53 over TLS|2001:db8::53|8853|dns.example",
+		"tls://192.0.2.53#dns.example":           "192.0.2.53 over TLS|192.0.2.53|853|dns.example",
+		"tls://[2001:db8::53]:8853#dns.example":  "2001:db8::53 over TLS|2001:db8::53|8853|dns.example",
+		"tls://cznic":                            "CZ.NIC ODVR over TLS|193.17.47.1|853|odvr.nic.cz",
+		"https://quad9":                          "Quad9 over HTTPS|9.9.9.9|443|dns.quad9.net",
+		"https://CZNIC":                          "CZ.NIC ODVR over HTTPS|193.17.47.1|443|odvr.nic.cz",
+		"https://192.0.2.53#dns.example":         "192.0.2.53 over HTTPS|192.0.2.53|443|dns.example",
+		"https://192.0.2.53:8443/q#dns.example":  "192.0.2.53 over HTTPS|192.0.2.53|8443|dns.example",
+		"https://[2001:db8::53]/doh#dns.example": "2001:db8::53 over HTTPS|2001:db8::53|443|dns.example",
 	} {
 		s, err := ParseDNS(spec)
 		if err != nil {
@@ -49,7 +56,8 @@ func TestParseDNS(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"dns.example", "tls://192.0.2.53", "tls://dns.example#dns.example", "quad8", "192.0.2.53:x", "fe80::1%eth0",
-		"[192.0.2.53]", "2001:db8::53]", "[2001:db8::53", "192.0.2.53:0", "tls://192.0.2.53:0#dns.example", "[2001:db8::53]:0"} {
+		"[192.0.2.53]", "2001:db8::53]", "[2001:db8::53", "192.0.2.53:0", "tls://192.0.2.53:0#dns.example", "[2001:db8::53]:0",
+		"https://192.0.2.53/dns-query", "https://dns.example/dns-query#dns.example", "https://192.0.2.53:0#x", "https://quad8"} {
 		if s, err := ParseDNS(bad); err == nil {
 			t.Errorf("%q accepted as %+v", bad, s)
 		}
@@ -395,5 +403,76 @@ func TestResolverFailsOverWithinOneAttempt(t *testing.T) {
 	}
 	if after != 3 || len(led.Entries()) != before {
 		t.Errorf("an expired attempt was written to the ledger: %+v", led.Entries())
+	}
+}
+
+func TestDoHPaths(t *testing.T) {
+	for spec, want := range map[string]string{"https://quad9": "/dns-query", "https://192.0.2.53#x": "/dns-query",
+		"https://192.0.2.53/q#x": "/q", "https://[2001:db8::53]:8443/a/b#x": "/a/b", "quad9": "", "tls://quad9": ""} {
+		s, err := ParseDNS(spec)
+		if err != nil || s.DoHPath != want {
+			t.Errorf("%q = %+v, %v; want path %q", spec, s, err, want)
+		}
+	}
+	if s, _ := ParseDNS("https://quad9"); DNSPresets["quad9"].DoHPath != "" || s.proto() != "doh" {
+		t.Error("choosing DNS over HTTPS changed the preset itself")
+	}
+}
+
+func TestChosenResolverOverHTTPS(t *testing.T) {
+	noProxy(t)
+	cert, pool := testDNSCert(t)
+	var mu sync.Mutex
+	var protos, types []string
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		protos = append(protos, r.Proto)
+		types = append(types, r.Method+" "+r.URL.Path+" "+r.Header.Get("Content-Type")+" "+r.Host)
+		mu.Unlock()
+		w.Header().Set("Content-Type", dohMessage)
+		w.Write(dnsAnswer(t, query, netip.MustParseAddr("192.0.2.77")))
+	}))
+	srv.EnableHTTP2 = true
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	srv.StartTLS()
+	defer srv.Close()
+	port := strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port)
+	server, err := ParseDNS("https://127.0.0.1:" + port + "/dns-query#dns.cii-test.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := dnsRoots
+	defer func() { dnsRoots = saved }()
+	dnsRoots = pool
+	led := ledger.New()
+	policy := NewPolicy(append(server.Rules(), Rule{Module: "m", Pattern: "name.cii-test.example"}, Rule{Module: "m", Pattern: "other.cii-test.example"})...)
+	n := New(Options{Family: IPv4, Timeout: 2 * time.Second, DNS: server}, policy, led)
+	for _, name := range []string{"name.cii-test.example", "other.cii-test.example"} {
+		if addrs, err := n.LookupHost(context.Background(), "m", name); err != nil || len(addrs) != 1 || addrs[0] != "192.0.2.77" {
+			t.Fatalf("lookup of %s over HTTPS = %v, %v", name, addrs, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(protos) < 2 || protos[0] != "HTTP/2.0" {
+		t.Errorf("DNS over HTTPS did not use HTTP/2: %v", protos)
+	}
+	if types[0] != "POST /dns-query "+dohMessage+" dns.cii-test.example:"+port {
+		t.Errorf("request = %q", types[0])
+	}
+	connections := 0
+	for _, e := range led.Entries() {
+		if e.Module == DNSModule && e.Proto == "doh" {
+			connections += e.Requests
+		}
+	}
+	if connections < 1 || connections >= len(protos) {
+		t.Errorf("%d queries over %d HTTPS connections: they should be reused: %+v", len(protos), connections, led.Entries())
+	}
+
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "nope", http.StatusForbidden) })
+	if _, err := n.LookupHost(context.Background(), "m", "third.cii-test.example"); err == nil {
+		t.Error("an HTTP error from the DoH server was taken as an answer")
 	}
 }
