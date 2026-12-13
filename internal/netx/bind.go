@@ -12,6 +12,8 @@ type controlFunc = func(network, address string, c syscall.RawConn) error
 
 func (n *Net) DeviceError() error { return n.deviceErr }
 
+func (n *Net) BoundDevice() string { return n.device }
+
 func (n *Net) DeviceNote() string {
 	switch {
 	case n.device != "":

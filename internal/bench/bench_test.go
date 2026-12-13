@@ -528,16 +528,28 @@ func TestSystemFromFixtures(t *testing.T) {
 
 func TestSystemIperf3Arguments(t *testing.T) {
 	src := netip.MustParseAddr("192.0.2.7")
-	got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "h.example", 5203, 10*time.Second, true), " ")
+	got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "", "h.example", 5203, 10*time.Second, true), " ")
 	if got != "-c h.example -p 5203 -P 4 -t 10 -J -4 -B 192.0.2.7 -R" {
 		t.Errorf("args = %q", got)
 	}
-	got = strings.Join(iperf3Args(netx.Options{Family: netx.IPv6}, "h.example", 5201, 300*time.Millisecond, false), " ")
+	got = strings.Join(iperf3Args(netx.Options{Family: netx.IPv6}, "", "h.example", 5201, 300*time.Millisecond, false), " ")
 	if got != "-c h.example -p 5201 -P 4 -t 1 -J -6" {
 		t.Errorf("args = %q", got)
 	}
-	if got := iperf3Args(netx.Options{}, "h", 1, time.Second, false); strings.Contains(strings.Join(got, " "), "-4") {
+	if got := iperf3Args(netx.Options{}, "", "h", 1, time.Second, false); strings.Contains(strings.Join(got, " "), "-4") {
 		t.Errorf("any-family args = %q", got)
+	}
+	if got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "wg0", "192.0.2.80", 5201, time.Second, false), " "); got != "-c 192.0.2.80 -p 5201 -P 4 -t 1 -J -4 -B 192.0.2.7 --bind-dev wg0" {
+		t.Errorf("bound args = %q", got)
+	}
+	if runtime.GOOS != "windows" {
+		dir := t.TempDir()
+		with, without := filepath.Join(dir, "iperf3-new"), filepath.Join(dir, "iperf3-old")
+		os.WriteFile(with, []byte("#!/bin/sh\necho '  --bind-dev <dev>   bind to the network interface with SO_BINDTODEVICE'\n"), 0o755)
+		os.WriteFile(without, []byte("#!/bin/sh\necho 'Usage: iperf3 [-s|-c host] [options]'\n"), 0o755)
+		if !supportsBindDev(context.Background(), with) || supportsBindDev(context.Background(), without) {
+			t.Error("--bind-dev support was not read from the help text")
+		}
 	}
 
 	if runtime.GOOS == "windows" {

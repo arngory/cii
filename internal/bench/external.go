@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/arngory/cii/internal/netx"
@@ -90,7 +91,11 @@ func iperf3Once(ctx context.Context, env Env, path string, s IperfServer, addr s
 func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur time.Duration, reverse bool) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, dur+20*time.Second)
 	defer cancel()
-	args := iperf3Args(env.Net.Options(), host, port, dur, reverse)
+	dev := env.Net.BoundDevice()
+	if dev != "" && !supportsBindDev(ctx, path) {
+		dev = ""
+	}
+	args := iperf3Args(env.Net.Options(), dev, host, port, dur, reverse)
 	out, err := exec.CommandContext(ctx, path, args...).Output()
 	var res iperf3Output
 	if jerr := json.Unmarshal(out, &res); jerr != nil {
@@ -112,7 +117,21 @@ func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur t
 	return bps / 1e6, nil
 }
 
-func iperf3Args(o netx.Options, host string, port int, dur time.Duration, reverse bool) []string {
+var bindDevSupport sync.Map
+
+func supportsBindDev(ctx context.Context, path string) bool {
+	if v, ok := bindDevSupport.Load(path); ok {
+		return v.(bool)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, path, "--help").CombinedOutput()
+	ok := bytes.Contains(out, []byte("--bind-dev"))
+	bindDevSupport.Store(path, ok)
+	return ok
+}
+
+func iperf3Args(o netx.Options, dev, host string, port int, dur time.Duration, reverse bool) []string {
 	seconds := max(int(dur.Seconds()), 1)
 	args := []string{"-c", host, "-p", strconv.Itoa(port), "-P", strconv.Itoa(iperfStreams), "-t", strconv.Itoa(seconds), "-J"}
 	switch o.Family {
@@ -123,6 +142,9 @@ func iperf3Args(o netx.Options, host string, port int, dur time.Duration, revers
 	}
 	if o.Source.IsValid() {
 		args = append(args, "-B", o.Source.String())
+	}
+	if dev != "" {
+		args = append(args, "--bind-dev", dev)
 	}
 	if reverse {
 		args = append(args, "-R")
