@@ -7,17 +7,12 @@ import (
 )
 
 func dontFragment(c syscall.RawConn, v6 bool) error {
-	var serr error
-	if err := c.Control(func(fd uintptr) {
+	return setOpt(c, func(fd int) error {
 		if v6 {
-			serr = unix.SetsockoptInt(int(fd), unix.IPPROTO_IPV6, unix.IPV6_DONTFRAG, 1)
-		} else {
-			serr = unix.SetsockoptInt(int(fd), unix.IPPROTO_IP, unix.IP_DONTFRAG, 1)
+			return unix.SetsockoptInt(fd, unix.IPPROTO_IPV6, unix.IPV6_DONTFRAG, 1)
 		}
-	}); err != nil {
-		return err
-	}
-	return serr
+		return unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_DONTFRAG, 1)
+	})
 }
 
 func stripHeader(fd int) error {

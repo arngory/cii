@@ -14,17 +14,11 @@ func deviceControl(iface string) (controlFunc, error) {
 		return nil, err
 	}
 	return func(network, _ string, c syscall.RawConn) error {
-		v6 := strings.HasSuffix(network, "6")
-		var serr error
-		if err := c.Control(func(fd uintptr) {
-			if v6 {
-				serr = unix.SetsockoptInt(int(fd), unix.IPPROTO_IPV6, unix.IPV6_BOUND_IF, ifc.Index)
-			} else {
-				serr = unix.SetsockoptInt(int(fd), unix.IPPROTO_IP, unix.IP_BOUND_IF, ifc.Index)
+		return setOpt(c, func(fd int) error {
+			if strings.HasSuffix(network, "6") {
+				return unix.SetsockoptInt(fd, unix.IPPROTO_IPV6, unix.IPV6_BOUND_IF, ifc.Index)
 			}
-		}); err != nil {
-			return err
-		}
-		return serr
+			return unix.SetsockoptInt(fd, unix.IPPROTO_IP, unix.IP_BOUND_IF, ifc.Index)
+		})
 	}, nil
 }

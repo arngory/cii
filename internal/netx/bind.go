@@ -10,6 +10,14 @@ import (
 
 type controlFunc = func(network, address string, c syscall.RawConn) error
 
+func setOpt(c syscall.RawConn, f func(fd int) error) error {
+	var serr error
+	if err := c.Control(func(fd uintptr) { serr = f(int(fd)) }); err != nil {
+		return err
+	}
+	return serr
+}
+
 func (n *Net) DeviceError() error { return n.deviceErr }
 
 func (n *Net) BoundDevice() string { return n.device }
