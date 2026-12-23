@@ -16,6 +16,24 @@ import (
 	"time"
 )
 
+type dohKey struct{}
+
+type dohQuery struct {
+	deadline time.Time
+	mu       sync.Mutex
+	recorded map[string]bool
+}
+
+func (q *dohQuery) first(host string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.recorded[host] {
+		return false
+	}
+	q.recorded[host] = true
+	return true
+}
+
 const dohMessage = "application/dns-message"
 
 func (n *Net) dohHTTP() *http.Client {
@@ -25,7 +43,13 @@ func (n *Net) dohHTTP() *http.Client {
 				return nil, errors.New("DNS over HTTPS: plain HTTP is not used")
 			},
 			DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return n.resolverConn(ctx, "tcp", []string{"h2", "http/1.1"}, false)
+				limit := time.Now().Add(n.opts.Timeout)
+				if q, ok := ctx.Value(dohKey{}).(*dohQuery); ok && !q.deadline.IsZero() && q.deadline.Before(limit) {
+					limit = q.deadline
+				}
+				ctx, cancel := context.WithDeadline(ctx, limit)
+				defer cancel()
+				return n.resolverConn(ctx, "tcp", []string{"h2", "http/1.1"})
 			},
 			ForceAttemptHTTP2:     true,
 			MaxIdleConns:          4,
@@ -42,9 +66,12 @@ func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 	if s.Port != "443" {
 		host = net.JoinHostPort(host, s.Port)
 	}
+	q := &dohQuery{recorded: map[string]bool{}}
+	q.deadline, _ = ctx.Deadline()
+	ctx = context.WithValue(ctx, dohKey{}, q)
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
 		if to, err := netip.ParseAddrPort(info.Conn.RemoteAddr().String()); err == nil {
-			n.allowResolver(to.Addr().Unmap().String(), s.proto(), true)
+			n.allowResolver(ctx, to.Addr().Unmap().String(), s.proto())
 		}
 	}})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+s.DoHPath, bytes.NewReader(query))

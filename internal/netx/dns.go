@@ -180,13 +180,13 @@ func (s *DNSServer) ordered() []netip.Addr {
 	return out
 }
 
-func (n *Net) allowResolver(host, proto string, record bool) (Rule, error) {
+func (n *Net) allowResolver(ctx context.Context, host, proto string) (Rule, error) {
 	rule, ok := n.policy.Match(DNSModule, host)
 	if !ok {
 		n.ledger.Blocked(DNSModule, "not declared", normalizeHost(host), proto)
 		return rule, &BlockedError{Module: DNSModule, Host: host}
 	}
-	if record {
+	if q, ok := ctx.Value(dohKey{}).(*dohQuery); !ok || q.first(host) {
 		n.ledger.Request(DNSModule, rule.Purpose, ledgerHost(rule, host), proto)
 	}
 	return rule, nil
@@ -217,10 +217,10 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 	if strings.HasPrefix(network, "tcp") || s.TLSName != "" {
 		base = "tcp"
 	}
-	return n.resolverConn(ctx, base, nil, true)
+	return n.resolverConn(ctx, base, nil)
 }
 
-func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, record bool) (net.Conn, error) {
+func (n *Net) resolverConn(ctx context.Context, base string, alpn []string) (net.Conn, error) {
 	s := n.opts.DNS
 	candidates := n.dnsCandidates()
 	if len(candidates) == 0 {
@@ -233,7 +233,7 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, reco
 			errs = append(errs, ctx.Err())
 			break
 		}
-		rule, err := n.allowResolver(a.String(), s.proto(), record)
+		rule, err := n.allowResolver(ctx, a.String(), s.proto())
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -261,9 +261,6 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, reco
 		}
 		cancel()
 		if err != nil {
-			if !record {
-				n.ledger.Request(DNSModule, rule.Purpose, a.String(), s.proto())
-			}
 			n.ledger.Error(DNSModule, rule.Purpose, a.String(), s.proto())
 			errs = append(errs, err)
 			continue

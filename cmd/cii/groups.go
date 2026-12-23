@@ -177,8 +177,12 @@ func (f *ipFlags) groups(c *common, cfg config.Checks, exits int) (groupSet, err
 	}
 	set.drop(dropped...)
 	if online := set.onlineOnly(); c.offline {
-		if named && len(online) > 0 || f.route && set["route"] {
-			return nil, fmt.Errorf("%s: needs the network; drop --offline", strings.Join(online, ", "))
+		asked := online
+		if !named {
+			asked = slices.DeleteFunc(slices.Clone(online), func(n string) bool { return n != "route" || !f.route })
+		}
+		if len(asked) > 0 {
+			return nil, fmt.Errorf("%s: needs the network; drop --offline", strings.Join(asked, ", "))
 		}
 		set.drop(online...)
 	}

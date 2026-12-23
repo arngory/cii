@@ -446,6 +446,52 @@ func TestDoHFailoverIsRecordedAndHidesThePath(t *testing.T) {
 	}
 }
 
+func TestDoHLeavesAStalledServerInTime(t *testing.T) {
+	noProxy(t)
+	cert, pool := testDNSCert(t)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", dohMessage)
+		w.Write(dnsAnswer(t, query, netip.MustParseAddr("192.0.2.77")))
+	}))
+	srv.EnableHTTP2 = true
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	srv.StartTLS()
+	defer srv.Close()
+	port := strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port)
+	dead, err := net.Listen("tcp4", "127.0.0.2:"+port)
+	if err != nil {
+		t.Skipf("127.0.0.2 is not usable here: %v", err)
+	}
+	defer dead.Close()
+	saved := dnsRoots
+	defer func() { dnsRoots = saved }()
+	dnsRoots = pool
+	server := &DNSServer{Name: "pair", Port: port, TLSName: "dns.cii-test.example", DoHPath: "/dns-query",
+		Addrs: []netip.Addr{netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.1")}}
+	led := ledger.New()
+	n := New(Options{Family: IPv4, Timeout: 10 * time.Second, DNS: server}, NewPolicy(server.Rules()...), led)
+	query, err := (&dnsmessage.Message{Header: dnsmessage.Header{ID: 1, RecursionDesired: true}, Questions: []dnsmessage.Question{{
+		Name: dnsmessage.MustNewName("name.cii-test.example."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}}}).Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		if _, err := n.dohExchange(ctx, query); err != nil {
+			t.Errorf("no failover within one attempt: %v", err)
+		}
+		cancel()
+	}
+	got := map[string][2]int{}
+	for _, e := range led.Entries() {
+		got[e.Host] = [2]int{e.Requests, e.Errors}
+	}
+	if got["127.0.0.2"] != [2]int{1, 1} || got["127.0.0.1"] != [2]int{2, 0} {
+		t.Errorf("ledger = %v, want one failed attempt and two queries", got)
+	}
+}
+
 func TestDoHPaths(t *testing.T) {
 	for spec, want := range map[string]string{"https://quad9": "/dns-query", "https://192.0.2.53#x": "/dns-query",
 		"https://192.0.2.53/q#x": "/q", "https://[2001:db8::53]:8443/a/b#x": "/a/b", "quad9": "", "tls://quad9": ""} {

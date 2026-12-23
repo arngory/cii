@@ -70,6 +70,9 @@ func TestGroups(t *testing.T) {
 			t.Errorf("%s: accepted as %v", name, got.names())
 		}
 	}
+	if _, err := (&ipFlags{route: true}).groups(&common{offline: true}, config.Checks{}, 1); err == nil || !strings.HasPrefix(err.Error(), "route:") {
+		t.Errorf("--offline --route = %v", err)
+	}
 	for _, ch := range services.Select(config.Keys{}, true) {
 		if !slices.Contains(groupNames(), string(ch.Group)) {
 			t.Errorf("%s belongs to %q, which is not a group", ch.Service, ch.Group)

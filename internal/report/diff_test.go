@@ -1,6 +1,7 @@
 package report
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,5 +90,22 @@ func TestDiffOfDifferentGroups(t *testing.T) {
 	}
 	if !found {
 		t.Error("the analysis does not say what was not checked")
+	}
+}
+
+func TestDiffKeepsFactorsOfSharedSources(t *testing.T) {
+	changed := func(groups ...string) bool {
+		a, b := Demo("online"), Demo("online")
+		a.Groups, b.Groups = []string{"ip", "region", "reputation", "mail", "network"}, groups
+		for i := range b.IPv4.Profile.Factors {
+			b.IPv4.Profile.Factors[i].Hits = []string{"example"}
+		}
+		return slices.ContainsFunc(Diff(a, b), func(c Change) bool { return c.Section == "IPv4 factors" })
+	}
+	if !changed("ip", "region", "reputation", "network") {
+		t.Error("a new risk factor is hidden because mail was not checked")
+	}
+	if changed("ip", "region", "network") {
+		t.Error("factors are compared although one run did not check reputation")
 	}
 }

@@ -27,6 +27,9 @@ func Diff(a, b *Report) []Change {
 	both := func(group string) bool {
 		return same || slices.Contains(a.Groups, group) && slices.Contains(b.Groups, group)
 	}
+	facts := same || !slices.ContainsFunc([]string{"region", "reputation", "network"}, func(group string) bool {
+		return slices.Contains(a.Groups, group) != slices.Contains(b.Groups, group)
+	})
 	always := func(section, item, before, after string) {
 		if before != after {
 			out = append(out, Change{section, item, cmpDash(before), cmpDash(after)})
@@ -54,7 +57,7 @@ func Diff(a, b *Report) []Change {
 		add(fam, "registry", ha.profile().Registered, hb.profile().Registered)
 		diffResults(add, fam+" region", ha.regionResults(), hb.regionResults())
 		diffResults(add, fam+" services", ha.services(), hb.services())
-		if same {
+		if facts {
 			fa, fb := ha.profile().factorMap(), hb.profile().factorMap()
 			for _, f := range probe.Flags {
 				add(fam+" factors", flagTitles[f], fa[f], fb[f])
