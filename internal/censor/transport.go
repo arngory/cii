@@ -279,15 +279,20 @@ func (r *runner) quic(ctx context.Context, host string) probe.Result {
 	port, _ := strconv.Atoi(quicPort)
 	dialCtx, cancel := r.timeoutCtx(ctx)
 	defer cancel()
-	qc, err := ep.Dial(dialCtx, "udp", netip.AddrPortFrom(ip, uint16(port)).String(), &quic.Config{
-		TLSConfig: &tls.Config{ServerName: host, NextProtos: []string{"h3"}, MinVersion: tls.VersionTLS13, RootCAs: quicRoots},
-	})
+	qc, err := ep.Dial(dialCtx, "udp", netip.AddrPortFrom(ip, uint16(port)).String(), quicConfig(host, r.n.Options().Timeout))
 	res.Detail = ip.String()
 	if err == nil {
 		qc.Abort(nil)
 	}
 	res.Status, res.Reason = quicOutcome(err, ctx.Err() != nil)
 	return res
+}
+
+func quicConfig(host string, timeout time.Duration) *quic.Config {
+	return &quic.Config{
+		TLSConfig:        &tls.Config{ServerName: host, NextProtos: []string{"h3"}, MinVersion: tls.VersionTLS13, RootCAs: quicRoots},
+		HandshakeTimeout: 2 * timeout,
+	}
 }
 
 func quicOutcome(err error, interrupted bool) (probe.Status, string) {

@@ -456,3 +456,11 @@ func TestQUICOutcome(t *testing.T) {
 		}
 	}
 }
+
+func TestQUICTimeoutIsOurs(t *testing.T) {
+	for _, timeout := range []time.Duration{time.Second, 10 * time.Second, time.Minute} {
+		if got := quicConfig("quic.example", timeout).HandshakeTimeout; got <= timeout {
+			t.Errorf("with a timeout of %s the library gives up after %s, before the check does", timeout, got)
+		}
+	}
+}
