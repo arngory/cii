@@ -29,10 +29,46 @@ func liveCapable(c *common) bool {
 	return !c.quiet && !c.json && !c.prom && !c.debug && term.IsTerminal(fd) && os.Getenv("TERM") != "dumb" && enableVT()
 }
 
+var stderrHold struct {
+	sync.Mutex
+	depth   int
+	pending []string
+}
+
+func warn(msg string) {
+	stderrHold.Lock()
+	defer stderrHold.Unlock()
+	if stderrHold.depth > 0 {
+		stderrHold.pending = append(stderrHold.pending, msg)
+		return
+	}
+	fmt.Fprintln(os.Stderr, msg)
+}
+
+func holdWarnings() {
+	stderrHold.Lock()
+	stderrHold.depth++
+	stderrHold.Unlock()
+}
+
+func releaseWarnings() {
+	stderrHold.Lock()
+	defer stderrHold.Unlock()
+	stderrHold.depth--
+	if stderrHold.depth > 0 {
+		return
+	}
+	for _, msg := range stderrHold.pending {
+		fmt.Fprintln(os.Stderr, msg)
+	}
+	stderrHold.pending = nil
+}
+
 func startScreen(c *common, s *session) *liveScreen {
 	if !liveCapable(c) {
 		return nil
 	}
+	holdWarnings()
 	l := &liveScreen{quit: make(chan struct{}), done: make(chan struct{})}
 	started := time.Now()
 	os.Stdout.WriteString(enterScreen)
@@ -64,6 +100,7 @@ func (l *liveScreen) stop() {
 		close(l.quit)
 		<-l.done
 		os.Stdout.WriteString(leaveScreen)
+		releaseWarnings()
 	})
 }
 

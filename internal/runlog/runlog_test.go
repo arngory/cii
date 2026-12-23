@@ -3,6 +3,7 @@ package runlog
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -42,7 +43,7 @@ func TestWriteAndPrune(t *testing.T) {
 		t.Fatal("oldest log not pruned")
 	}
 	info, _ := os.Stat(same)
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v", info.Mode().Perm())
 	}
 	if b, _ := os.ReadFile(same); string(b) != "x" {

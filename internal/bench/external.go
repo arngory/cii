@@ -90,7 +90,7 @@ func iperf3Once(ctx context.Context, env Env, path string, s IperfServer, addr s
 func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur time.Duration, reverse bool) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, dur+20*time.Second)
 	defer cancel()
-	args := iperf3Args(env.Net.Options(), host, port, dur, reverse)
+	args := iperf3Args(env.Net.Options(), env.Net.BoundDevice(), host, port, dur, reverse)
 	out, err := exec.CommandContext(ctx, path, args...).Output()
 	var res iperf3Output
 	if jerr := json.Unmarshal(out, &res); jerr != nil {
@@ -112,7 +112,24 @@ func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur t
 	return bps / 1e6, nil
 }
 
-func iperf3Args(o netx.Options, host string, port int, dur time.Duration, reverse bool) []string {
+func bindDevProblem(ctx context.Context, path, dev string) string {
+	if dev == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, path, "--help").CombinedOutput()
+	var ee *exec.ExitError
+	switch {
+	case bytes.Contains(out, []byte("--bind-dev")):
+		return ""
+	case ctx.Err() != nil, err != nil && !errors.As(err, &ee):
+		return "could not tell whether it can bind to " + dev
+	}
+	return "this version cannot bind to " + dev + " (no --bind-dev)"
+}
+
+func iperf3Args(o netx.Options, dev, host string, port int, dur time.Duration, reverse bool) []string {
 	seconds := max(int(dur.Seconds()), 1)
 	args := []string{"-c", host, "-p", strconv.Itoa(port), "-P", strconv.Itoa(iperfStreams), "-t", strconv.Itoa(seconds), "-J"}
 	switch o.Family {
@@ -123,6 +140,9 @@ func iperf3Args(o netx.Options, host string, port int, dur time.Duration, revers
 	}
 	if o.Source.IsValid() {
 		args = append(args, "-B", o.Source.String())
+	}
+	if dev != "" {
+		args = append(args, "--bind-dev", dev)
 	}
 	if reverse {
 		args = append(args, "-R")

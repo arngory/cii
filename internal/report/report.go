@@ -28,6 +28,7 @@ type Report struct {
 	Tool        Tool           `json:"tool"`
 	GeneratedAt time.Time      `json:"generated_at"`
 	Mode        string         `json:"mode"`
+	Groups      []string       `json:"groups,omitempty"`
 	IPv4        *Host          `json:"ipv4"`
 	IPv6        *Host          `json:"ipv6"`
 	Results     []*Host        `json:"results,omitempty"`

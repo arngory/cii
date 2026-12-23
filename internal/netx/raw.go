@@ -89,7 +89,7 @@ func (n *Net) DialAddr(ctx context.Context, module, network, host string, ip net
 }
 
 func (n *Net) dial(ctx context.Context, module string, rule Rule, host, base, network, addr string) (net.Conn, error) {
-	d := net.Dialer{Timeout: n.opts.Timeout, Resolver: n.resolver}
+	d := net.Dialer{Timeout: n.opts.Timeout, Resolver: n.resolver, Control: n.dialControl()}
 	if n.opts.Source.IsValid() {
 		if base == "tcp" {
 			d.LocalAddr = &net.TCPAddr{IP: n.opts.Source.AsSlice()}
@@ -117,7 +117,7 @@ func (n *Net) LookupHost(ctx context.Context, module, name string) ([]string, er
 }
 
 func (n *Net) LookupHostSystem(ctx context.Context, module, name string) ([]string, error) {
-	return n.resolve(ctx, module, name, func(ctx context.Context) ([]string, error) { return net.DefaultResolver.LookupHost(ctx, name) })
+	return n.resolve(ctx, module, name, func(ctx context.Context) ([]string, error) { return n.system.LookupHost(ctx, name) })
 }
 
 func (n *Net) remember(module, name string, found []string) {
@@ -137,7 +137,7 @@ func (n *Net) remember(module, name string, found []string) {
 }
 
 func (n *Net) LookupTXTSystem(ctx context.Context, module, name string) ([]string, error) {
-	return n.resolve(ctx, module, name, func(ctx context.Context) ([]string, error) { return net.DefaultResolver.LookupTXT(ctx, name) })
+	return n.resolve(ctx, module, name, func(ctx context.Context) ([]string, error) { return n.system.LookupTXT(ctx, name) })
 }
 
 func resolvedKey(module, host string) string { return module + "\x00" + normalizeHost(host) }

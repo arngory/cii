@@ -159,5 +159,8 @@ func routeCheck(n *netx.Net) probe.Result {
 	default:
 		route.Status, route.Reason = probe.Yes, "no tunnel on "+ifc.Name
 	}
+	if note := n.DeviceNote(); ok && note != "" {
+		route.Reason += "; " + note
+	}
 	return route
 }

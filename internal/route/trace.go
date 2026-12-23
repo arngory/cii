@@ -135,11 +135,11 @@ func traceICMP(ctx context.Context, n *netx.Net, o Options, paths []*Path) error
 					record(body.Seq, from, now, true)
 				}
 			case *icmp.TimeExceeded:
-				if eid, seq, ok := inner(body.Data, v6); ok && eid == id {
+				if eid, seq, ok := netx.EchoInner(body.Data, v6); ok && eid == id {
 					record(seq, from, now, false)
 				}
 			case *icmp.DstUnreach:
-				if eid, seq, ok := inner(body.Data, v6); ok && eid == id {
+				if eid, seq, ok := netx.EchoInner(body.Data, v6); ok && eid == id {
 					record(seq, from, now, true)
 				}
 			}
@@ -214,28 +214,6 @@ func traceICMP(ctx context.Context, n *netx.Net, o Options, paths []*Path) error
 		}
 	}
 	return nil
-}
-
-func inner(data []byte, v6 bool) (id, seq int, ok bool) {
-	ihl, echo := 40, byte(128)
-	if v6 {
-		if len(data) < 48 || data[6] != 58 {
-			return 0, 0, false
-		}
-	} else {
-		if len(data) < 20 {
-			return 0, 0, false
-		}
-		ihl, echo = int(data[0]&0x0f)*4, 8
-		if len(data) < ihl+8 || data[9] != 1 {
-			return 0, 0, false
-		}
-	}
-	icmpHdr := data[ihl:]
-	if icmpHdr[0] != echo {
-		return 0, 0, false
-	}
-	return int(icmpHdr[4])<<8 | int(icmpHdr[5]), int(icmpHdr[6])<<8 | int(icmpHdr[7]), true
 }
 
 func timeTCP(ctx context.Context, n *netx.Net, paths []*Path) {

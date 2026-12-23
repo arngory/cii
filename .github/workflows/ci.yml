@@ -7,13 +7,46 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Shells for the completion tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish
       - run: make check
+      - name: Known vulnerabilities in the modules and the standard library
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: make cross
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: MTU probes through a narrow interface
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: |
+          $if = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
+          netsh interface ipv4 set subinterface $if mtu=1300 store=active
+          New-NetRoute -InterfaceIndex $if -DestinationPrefix 192.0.2.0/24 -PolicyStore ActiveStore
+          New-NetNeighbor -InterfaceIndex $if -IPAddress 192.0.2.1 -LinkLayerAddress 021122334455 -State Permanent -PolicyStore ActiveStore
+          Start-Sleep -Seconds 3
+          go test -count=1 -v -run TestPing ./internal/netx
+        env:
+          CII_TEST_NARROW_MTU: "1300"

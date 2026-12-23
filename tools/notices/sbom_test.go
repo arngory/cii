@@ -7,7 +7,7 @@ import (
 )
 
 func TestSBOMDoc(t *testing.T) {
-	out, err := sbomDoc("v1.2.3", "go1.26.0", []module{{"golang.org/x/net", "v0.62.0", "/x"}, {"gopkg.in/yaml.v3", "v3.0.1", "/y"}})
+	out, err := sbomDoc("v1.2.3", "go1.26.0", []module{{"golang.org/x/net", "v0.62.0", "/x"}, {"go.yaml.in/yaml/v3", "v3.0.6", "/y"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestSBOMDoc(t *testing.T) {
 		}
 		refs = append(refs, c.Ref)
 	}
-	for _, want := range []string{"pkg:golang/stdlib@1.26.0", "pkg:golang/golang.org/x/net@v0.62.0", "pkg:golang/gopkg.in/yaml.v3@v3.0.1"} {
+	for _, want := range []string{"pkg:golang/stdlib@1.26.0", "pkg:golang/golang.org/x/net@v0.62.0", "pkg:golang/go.yaml.in/yaml/v3@v3.0.6"} {
 		if !slices.Contains(purls, want) {
 			t.Errorf("%s missing from %v", want, purls)
 		}

@@ -34,6 +34,10 @@ route:
 
 dns: system
 
+checks:
+  only: []
+  skip: [mail]
+
 services:
   - name: Shop
     url: https://shop.example.org/
@@ -69,6 +73,10 @@ Only **your own** keys. The environment variables `CII_IPINFO_TOKEN`, `CII_MAXMI
 | `ipapi_is_key`, `abuseipdb_key`, `ipqs_key`, `ipdata_key` | enable the corresponding reputation checks (see [RISK_CHECKS.md](RISK_CHECKS.md)) |
 | `gemini_api_key` | enables the Gemini API region check (see [SERVICE_CHECKS.md](SERVICE_CHECKS.md)) |
 
+## `checks`
+
+Which groups of checks `cii` and `cii watch` run by default. `only` means just these, `skip` means all but these; `cii groups` prints the names. The flags `--only` and `--quick` replace the whole section, `--skip` adds to it. With `--offline`, groups from the config that need the network are silently left out. The groups are described in [USAGE.md](USAGE.md#groups-of-checks).
+
 ## `data.sources`
 
 Which databases `cii data update` downloads when no IDs are given on the command line. The default is `dbip-country-lite` and `dbip-asn-lite`. Full list: `cii data sources`.
@@ -92,6 +100,8 @@ dns: quad9
 | `adguard` | AdGuard: 94.140.14.14, 94.140.15.15, 2a10:50c0::ad1:ff, 2a10:50c0::ad2:ff, DNS-over-TLS `dns.adguard-dns.com` |
 | `192.0.2.53`, `[2001:db8::53]:5353` | plain DNS (UDP, TCP for long answers) to this address; the default port is 53 |
 | `tls://192.0.2.53#dns.example` | your own DNS-over-TLS: an address, an optional port (853 by default) and the name in the certificate |
+| `https://quad9`, `https://cznic` and the like | the same preset over DNS-over-HTTPS: port 443, path `/dns-query`, HTTP/2; helps where port 853 is closed |
+| `https://192.0.2.53/dns-query#dns.example` | your own DNS-over-HTTPS: an address, an optional port (443 by default) and path (`/dns-query` by default), the name in the certificate |
 
 The server is given as an address, not a name: finding a resolver by name would need another resolver. For the presets the IPv4 addresses are tried first, then IPv6 — lookups for the IPv6 checks also go over IPv4 when it works. With `--source` or `--iface` only the server addresses of the source address's family are used, and the lookups leave from it; if there are none, names are not resolved rather than sent past the chosen interface. The DNS-over-TLS certificate is verified against the system root certificates.
 
@@ -102,7 +112,7 @@ Every server address is a network policy rule of the `dns` module: it shows in `
 - requests through a proxy are resolved by the proxy itself; connections that bypass it (hosts in `NO_PROXY`, HTTPS when only `HTTP_PROXY` is set) are resolved by the chosen server;
 - Spamhaus ZEN is not queried when the chosen server is public (all presets are): Spamhaus does not answer public resolvers. ZEN needs your own recursive resolver — give it as an address.
 
-DNS-over-HTTPS is not supported yet.
+Over DNS-over-HTTPS the queries go by POST (`application/dns-message`) over one HTTPS connection that is reused; in the ledger every query is one entry of the `dns` module with the protocol `doh`, and the policy is checked on every new connection.
 
 ## `route`
 

@@ -2,6 +2,7 @@ package netx
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -54,6 +55,7 @@ type Options struct {
 	UserAgent string
 	Transport http.RoundTripper
 	DNS       *DNSServer
+	Iface     string
 }
 
 func DefaultUserAgent() string {
@@ -70,7 +72,14 @@ type Net struct {
 	resolved   sync.Map
 	resolvedMu sync.Mutex
 	resolver   *net.Resolver
+	system     *net.Resolver
 	dnsLast    atomic.Value
+	dnsRoots   *x509.CertPool
+	dohOnce    sync.Once
+	doh        *http.Client
+	device     string
+	deviceCtl  controlFunc
+	deviceErr  error
 }
 
 func firstEnv(keys ...string) string {
@@ -112,16 +121,24 @@ func New(opts Options, policy *Policy, led *ledger.Ledger) *Net {
 	if opts.UserAgent == "" {
 		opts.UserAgent = DefaultUserAgent()
 	}
-	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second}
+	n := &Net{opts: opts, policy: policy, ledger: led, proxied: opts.Proxy != nil || envProxy(), system: net.DefaultResolver}
+	if opts.Iface != "" {
+		n.bindDevice(opts.Iface)
+	}
+	if n.device != "" {
+		n.system = &net.Resolver{PreferGo: true, Dial: n.systemDial}
+	}
+	n.resolver = n.system
+	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second, Control: n.dialControl()}
 	if opts.Source.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: opts.Source.AsSlice()}
 	}
 	toProxy := *d
-	n := &Net{opts: opts, policy: policy, ledger: led, proxied: opts.Proxy != nil || envProxy(), resolver: net.DefaultResolver}
+	toProxy.Resolver = n.system
 	if opts.DNS != nil {
 		n.resolver = &net.Resolver{PreferGo: true, Dial: n.dnsDial}
-		d.Resolver = n.resolver
 	}
+	d.Resolver = n.resolver
 
 	proxy := http.ProxyURL(opts.Proxy)
 	if opts.Proxy == nil {

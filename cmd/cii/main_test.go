@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"github.com/arngory/cii/internal/ledger"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,7 +128,7 @@ func TestParseChoice(t *testing.T) {
 	if _, err := parseChoice("0"); !errors.Is(err, errMenuExit) {
 		t.Errorf("0 = %v", err)
 	}
-	for _, bad := range []string{"11", "99", "m", "2x", "1 2", "-1", "123"} {
+	for _, bad := range []string{"12", "99", "m", "2x", "1 2", "-1", "123"} {
 		if got, err := parseChoice(bad); err == nil {
 			t.Errorf("parseChoice(%q) = %v, want error", bad, got)
 		}
@@ -257,4 +258,44 @@ func must(rules []netx.Rule, err error) []netx.Rule {
 		panic(err)
 	}
 	return rules
+}
+
+func TestNewNetWarnsOnceAboutAFailedDeviceBinding(t *testing.T) {
+	deviceWarned.Clear()
+	t.Cleanup(deviceWarned.Clear)
+	old := os.Stderr
+	rd, wr, _ := os.Pipe()
+	os.Stderr = wr
+	opts := netx.Options{Family: netx.IPv4, Source: netip.MustParseAddr("127.0.0.1"), Iface: "cii-no-such-if1"}
+	newNet(opts, netx.NewPolicy(), ledger.New())
+	newNet(opts, netx.NewPolicy(), ledger.New())
+	newNet(netx.Options{Family: netx.IPv4}, netx.NewPolicy(), ledger.New())
+	wr.Close()
+	os.Stderr = old
+	var buf bytes.Buffer
+	buf.ReadFrom(rd)
+	if got := buf.String(); strings.Count(got, "--iface cii-no-such-if1: only the source address is bound (") != 1 {
+		t.Errorf("stderr = %q", got)
+	}
+}
+
+func TestWarningsWaitForTheLiveScreen(t *testing.T) {
+	old := os.Stderr
+	rd, wr, _ := os.Pipe()
+	os.Stderr = wr
+	holdWarnings()
+	warn("first")
+	holdWarnings()
+	warn("second")
+	releaseWarnings()
+	early := len(stderrHold.pending)
+	releaseWarnings()
+	warn("third")
+	wr.Close()
+	os.Stderr = old
+	var buf bytes.Buffer
+	buf.ReadFrom(rd)
+	if early != 2 || buf.String() != "first\nsecond\nthird\n" {
+		t.Errorf("held %d, stderr = %q", early, buf.String())
+	}
 }

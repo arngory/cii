@@ -22,32 +22,6 @@ func TestSeqRoundTrip(t *testing.T) {
 	}
 }
 
-func TestInner(t *testing.T) {
-	ip := make([]byte, 20)
-	ip[0], ip[9] = 0x45, 1
-	echo := []byte{8, 0, 0, 0, 0x12, 0x34, 0x08, 0x05}
-	if id, seq, ok := inner(append(ip, echo...), false); !ok || id != 0x1234 || seq != 0x0805 {
-		t.Errorf("inner = %x %x %v", id, seq, ok)
-	}
-	if _, _, ok := inner(ip, false); ok {
-		t.Error("short packet accepted")
-	}
-	ip6 := make([]byte, 40)
-	ip6[0], ip6[6] = 0x60, 58
-	echo6 := []byte{128, 0, 0, 0, 0x12, 0x34, 0x08, 0x05}
-	if id, seq, ok := inner(append(ip6, echo6...), true); !ok || id != 0x1234 || seq != 0x0805 {
-		t.Errorf("inner v6 = %x %x %v", id, seq, ok)
-	}
-	if _, _, ok := inner(append(ip6, echo...), true); ok {
-		t.Error("an ICMPv4 echo inside IPv6 accepted")
-	}
-	udp := append([]byte(nil), ip...)
-	udp[9] = 17
-	if _, _, ok := inner(append(udp, echo...), false); ok {
-		t.Error("non-ICMP inner packet accepted")
-	}
-}
-
 func path(name string, expect uint, rtt float64, asn uint, hops ...Hop) *Path {
 	return &Path{Target: Target{Name: name, Expect: expect}, RTTms: rtt, ASN: asn, Org: "Org", Hops: hops}
 }

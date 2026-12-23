@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -56,6 +57,9 @@ var menu = []menuItem{
 	{[]string{"data", "update"}, false,
 		map[string]string{"en": "Update databases", "ru": "Обновить базы"},
 		map[string]string{"en": "DB-IP Lite and range lists from their publishers", "ru": "DB-IP Lite и списки диапазонов у издателей"}},
+	{[]string{"groups"}, true,
+		map[string]string{"en": "Choose what to check", "ru": "Выбрать, что проверять"},
+		map[string]string{"en": "any groups: streaming, AI, region, DNSBL, censorship…", "ru": "любые группы: стриминги, AI, регион, DNSBL, цензура…"}},
 }
 
 var menuTexts = map[string]map[string]string{
@@ -65,6 +69,7 @@ var menuTexts = map[string]map[string]string{
 		"bad":     "Enter a number from 0 to %d, optionally followed by m.",
 		"nodata":  "No local databases yet: %d downloads them (country and ASN without asking services).",
 		"tagline": "complete information about current IP",
+		"groups":  "Groups, comma-separated (Enter goes back): ",
 	},
 	"ru": {
 		"prompt":  "Номер (добавьте m, чтобы скрыть адреса и провайдера, например 2m; 0 — выход) [1]: ",
@@ -72,6 +77,7 @@ var menuTexts = map[string]map[string]string{
 		"bad":     "Введите число от 0 до %d, при желании с буквой m.",
 		"nodata":  "Локальных баз пока нет: пункт %d скачает их (страна и ASN без обращений к сервисам).",
 		"tagline": "полная информация о текущем IP",
+		"groups":  "Группы через запятую (Enter — назад): ",
 	},
 }
 
@@ -105,6 +111,10 @@ func parseChoice(s string) ([]string, error) {
 
 func interactive() bool {
 	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+}
+
+func menuNumber(command string) int {
+	return 1 + slices.IndexFunc(menu, func(it menuItem) bool { return it.args[0] == command })
 }
 
 func menuPrompt(lang string, width int) string {
@@ -152,7 +162,7 @@ func printMenu(lang string) {
 		empty := len(dbs.DBs) == 0
 		dbs.Close()
 		if empty {
-			for _, l := range wrapWords(fmt.Sprintf(t["nodata"], len(menu)), width) {
+			for _, l := range wrapWords(fmt.Sprintf(t["nodata"], menuNumber("data")), width) {
 				fmt.Println(c("33", l))
 			}
 		}
@@ -170,19 +180,22 @@ func runMenu(ctx context.Context) error {
 			lines <- sc.Text()
 		}
 	}()
-	for range 3 {
-		fmt.Print(menuPrompt(lang, terminalWidth()))
-		var line string
-		var ok bool
+	ask := func(prompt string) (string, bool) {
+		fmt.Print(prompt)
 		select {
 		case <-ctx.Done():
-			fmt.Println()
-			return nil
-		case line, ok = <-lines:
-			if !ok {
-				fmt.Println()
-				return nil
+		case line, ok := <-lines:
+			if ok {
+				return line, true
 			}
+		}
+		fmt.Println()
+		return "", false
+	}
+	for range 3 {
+		line, ok := ask(menuPrompt(lang, terminalWidth()))
+		if !ok {
+			return nil
 		}
 		args, err := parseChoice(line)
 		switch {
@@ -193,6 +206,23 @@ func runMenu(ctx context.Context) error {
 			continue
 		}
 		fmt.Println()
+		if args[0] == "groups" {
+			for _, l := range groupLines(lang, terminalWidth()) {
+				fmt.Println(l)
+			}
+			fmt.Println()
+			if line, ok = ask(menuTexts[lang]["groups"]); !ok {
+				return nil
+			}
+			if args, err = groupArgs(line, args[1:]); err != nil {
+				fmt.Println(err)
+				continue
+			}
+			if args == nil {
+				continue
+			}
+			fmt.Println()
+		}
 		return run(ctx, args)
 	}
 	return errors.New("no valid choice")

@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/arngory/cii/internal/ipdetect"
 	"github.com/arngory/cii/internal/paths"
@@ -56,6 +56,11 @@ type ServiceCheck struct {
 	Group    string `yaml:"group"`
 }
 
+type Checks struct {
+	Only []string `yaml:"only"`
+	Skip []string `yaml:"skip"`
+}
+
 type Config struct {
 	IPEcho []ipdetect.Provider `yaml:"ip_echo"`
 	Keys   Keys                `yaml:"keys"`
@@ -67,6 +72,7 @@ type Config struct {
 	} `yaml:"route"`
 	Services []ServiceCheck `yaml:"services"`
 	DNS      string         `yaml:"dns"`
+	Checks   Checks         `yaml:"checks"`
 }
 
 func DefaultPath() string { return filepath.Join(paths.ConfigDir(), "config.yaml") }

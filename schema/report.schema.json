@@ -855,6 +855,15 @@
           "format": "date-time",
           "type": "string"
         },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "ipv4": {
           "anyOf": [
             {

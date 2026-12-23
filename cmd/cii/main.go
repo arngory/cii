@@ -62,27 +62,32 @@ Usage:
   cii stats [LOG...]          which checks did not always answer across local logs
   cii compare A B [C...]      reports from different machines side by side, plus the list of differences for two
   cii watch [flags]           repeat the check every --every (default 30m, minimum 5m) and print what changed; --count N stops after N runs; --listen HOST:PORT serves metrics
+  cii groups                  list the groups of checks for --only and --skip
   cii completion SHELL        print a completion script for bash, zsh or fish
   cii man                     print this text as a manual page (roff)
   cii version
 
-Default command only:
-  --no-censor        skip censorship checks (DNS, Telegram, connectivity, NAT and QUIC; DPI and geoblock with --extended)
+Default command and cii watch:
+  --only LIST        run only these groups of checks, e.g. --only streaming or --only region,censor; the address is always detected (cii groups lists them)
+  --skip LIST        leave out these groups, e.g. --skip dnsbl,mail; wins over --only
+  --no-censor        skip censorship checks (DNS, Telegram, connectivity, NAT, QUIC and path MTU; DPI and geoblock with --extended)
+  --route            also analyse paths to major networks
   --bench            also run the benchmark after the checks: disk, CPU, Cloudflare speed, iperf3
 
 Common flags:
   -4 / -6            IPv4 or IPv6 only (default: both)
-  --iface NAME       bind outgoing connections to this interface's address
+  --iface NAME       leave through this interface: sockets are bound to it on Linux and macOS, elsewhere to its address
   --source ADDR      bind outgoing connections to this local address
   --proxy URL[,URL]  http://, https:// or socks5:// proxy for HTTP traffic; several URLs check each exit side by side
   --dns SERVER       resolver for the checks instead of the system one: quad9, cznic, cloudflare, google, adguard (DNS over TLS),
-                     an address such as 192.0.2.53 (plain DNS) or tls://ADDRESS#NAME; censorship checks still test the system resolver
+                     https://quad9 and the like (DNS over HTTPS), an address such as 192.0.2.53 (plain DNS), tls://ADDRESS#NAME
+                     or https://ADDRESS[/PATH]#NAME; censorship checks still test the system resolver
   --timeout DUR      per-request timeout (default 10s)
   --offline          never touch the network (local interfaces + databases only)
-  --quick            skip region, service and censorship checks
+  --quick            address and local databases only, same as --only ip
   --extended         also run tier-B checks (vendors' internal APIs, public lookup pages) and the DPI and geoblock lists
   --catalog LIST     regional service catalogs: auto (by detected country), all, none, or codes like JP,EU
-  --no-risk          skip IP reputation, DNSBL and outbound SMTP checks
+  --no-risk          skip IP reputation, DNSBL and outbound SMTP checks, same as --skip risk
   --plan             print every destination that may be contacted, then exit
   --json             machine-readable output
   --debug            detailed tables, failed checks, data sources and every network contact
@@ -154,6 +159,8 @@ func run(ctx context.Context, args []string) error {
 		return cmdAnalyze(args)
 	case "stats":
 		return cmdStats(args)
+	case "groups":
+		return cmdGroups(args)
 	case "compare":
 		return cmdCompare(args)
 	case "watch":
@@ -186,7 +193,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.iface, "iface", "", "interface")
 	fs.StringVar(&c.source, "source", "", "source address")
 	fs.StringVar(&c.proxy, "proxy", "", "proxy URL")
-	fs.StringVar(&c.dns, "dns", "", "resolver for the checks: system, "+strings.Join(netx.DNSPresetNames(), ", ")+", an address, or tls://ADDRESS#NAME")
+	fs.StringVar(&c.dns, "dns", "", "resolver for the checks: system, "+strings.Join(netx.DNSPresetNames(), ", ")+", https://PRESET, an address, tls://ADDRESS#NAME or https://ADDRESS[/PATH]#NAME")
 	fs.StringVar(&c.lang, "lang", "auto", "interface language: auto, en or ru")
 	fs.DurationVar(&c.timeout, "timeout", 10*time.Second, "per-request timeout")
 	fs.BoolVar(&c.offline, "offline", false, "no network")
@@ -257,9 +264,21 @@ func (c *common) options(f netx.Family) (netx.Options, error) {
 		if err != nil {
 			return o, err
 		}
-		o.Source = a
+		o.Source, o.Iface = a, c.iface
 	}
 	return o, nil
+}
+
+var deviceWarned sync.Map
+
+func newNet(opts netx.Options, policy *netx.Policy, led *ledger.Ledger) *netx.Net {
+	n := netx.New(opts, policy, led)
+	if n.DeviceError() != nil {
+		if _, done := deviceWarned.LoadOrStore(opts.Iface, true); !done {
+			warn("cii: --iface " + opts.Iface + ": " + n.DeviceNote())
+		}
+	}
+	return n
 }
 
 func (c *common) dnsServer() (*netx.DNSServer, error) {
@@ -474,18 +493,22 @@ func watchStep(c *common, n int, prev, cur *report.Report) error {
 	return nil
 }
 
-type ipFlags struct{ bench, noCensor, route bool }
+type ipFlags struct {
+	bench, noCensor, route bool
+	only, skip             groupList
+}
 
 func (f *ipFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&f.bench, "bench", false, "also run the benchmark (disk, CPU, speed, iperf3)")
 	fs.BoolVar(&f.noCensor, "no-censor", false, "skip censorship checks")
+	fs.Var(&f.only, "only", "run only these groups of checks, e.g. streaming,censor (cii groups lists them)")
+	fs.Var(&f.skip, "skip", "leave out these groups of checks, e.g. dnsbl,mail")
 	fs.BoolVar(&f.route, "route", false, "also analyse paths to major networks (see cii route)")
 }
 
 func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, error) {
 	c := *cp
 	defer func() { *cp = c }()
-	withBench, noCensor, withRoute := f.bench, f.noCensor, f.route
 	cfg, err := config.Load(c.cfgPath)
 	if err != nil {
 		return nil, err
@@ -502,45 +525,44 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 	if len(exits) > 1 && c.offline {
 		return nil, errors.New("--offline cannot check several proxies: exits are only known online")
 	}
-	if len(exits) > 1 && withBench {
-		return nil, errors.New("--bench measures one path; run it without a list of proxies")
+	groups, err := f.groups(&c, cfg.Checks, len(exits))
+	if err != nil {
+		return nil, err
 	}
-	if len(exits) > 1 && withRoute {
-		return nil, errors.New("--route measures one path; run it without a list of proxies")
-	}
-	if withRoute && c.offline {
-		return nil, errors.New("--route needs the network; drop --offline")
-	}
+	withBench, withRoute := groups["bench"], groups["route"]
 
 	providers := cfg.IPEcho
 	if len(providers) == 0 {
 		providers = ipdetect.DefaultProviders
 	}
-	if c.quick && c.extended {
-		return nil, errors.New("--quick and --extended are mutually exclusive")
-	}
 	var checks []probe.Check
 	var catalogs []string
-	riskOn := !c.quick && !c.noRisk
-	if !c.quick {
-		checks = append(region.Select(cfg.Keys, c.extended), services.Select(cfg.Keys, c.extended)...)
+	if groups["region"] {
+		checks = append(checks, region.Select(cfg.Keys, c.extended)...)
+	}
+	for _, ch := range services.Select(cfg.Keys, c.extended) {
+		if groups[string(ch.Group)] {
+			checks = append(checks, ch)
+		}
+	}
+	if groups["custom"] {
 		own, err := services.CustomChecks(cfg.Services)
 		if err != nil {
 			return nil, err
 		}
 		checks = append(checks, own...)
+	}
+	if groups["catalogs"] {
 		if catalogs, err = c.catalogs(); err != nil {
 			return nil, err
 		}
 	}
-	if riskOn {
+	if groups["reputation"] {
 		checks = append(checks, risk.Checks(cfg.Keys, c.extended)...)
 	}
-	censorOn := !c.quick && !noCensor && !c.offline && len(exits) == 1
-	censorOpts := censor.Options{Modes: []string{"dns", "telegram", "portal", "transport"}, Protocol: "both"}
-	if c.extended {
-		censorOpts.Modes = nil
-	}
+	riskOpts := risk.Options{NoDNSBL: !groups["dnsbl"], NoMail: !groups["mail"], NoPTR: !groups["network"]}
+	censorOpts := censor.Options{Modes: groups.censorModes(), Protocol: "both"}
+	censorOn := len(censorOpts.Modes) > 0
 	var routeList []route.Target
 	benchOpts := bench.Defaults()
 	benchOpts.Net, benchOpts.Iperf = !c.offline, !c.offline
@@ -553,9 +575,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 		policy.Add(ipdetect.Rules(providers)...)
 		policy.Add(probe.Rules(checks)...)
 		policy.Add(probe.Rules(services.SelectRegional(catalogs, cfg.Keys, c.extended))...)
-		if riskOn {
-			policy.Add(risk.Rules(risk.Options{})...)
-		}
+		policy.Add(risk.Rules(riskOpts)...)
 		if censorOn {
 			policy.Add(censor.Rules(censorOpts)...)
 		}
@@ -583,11 +603,14 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 	defer dbs.Close()
 	censorOpts.Locate = locator(dbs)
 
+	if groups["catalogs"] && !groups["region"] && strings.EqualFold(c.catalog, "auto") && len(dbs.DBs) == 0 {
+		warn("cii: " + report.Translate(c.language(), "regional catalogs need a country: run `cii data update`, keep the region group or pass --catalog"))
+	}
 	mode := "online"
 	if c.offline {
 		mode = "offline"
 	}
-	s := &session{mode: mode, mask: c.mask, dbs: dbs, led: led}
+	s := &session{mode: mode, mask: c.mask, dbs: dbs, led: led, groups: groups.names()}
 	screen := startScreen(&c, s)
 	defer screen.stop()
 
@@ -612,7 +635,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 			if opts, err := t.c.options(f); err != nil {
 				h.addr = ipdetect.Address{Error: err.Error()}
 			} else {
-				n = netx.New(opts, policy, led)
+				n = newNet(opts, policy, led)
 				h.addr = ipdetect.Detect(ctx, n, f, ipdetect.Options{Providers: providers, Offline: c.offline, Iface: c.iface, Source: opts.Source})
 			}
 			if h.addr.Address.IsValid() {
@@ -620,9 +643,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 				h.local = localOpinions(h.geo)
 				if !c.offline {
 					h.checks = slots(probe.Placeholders(checks))
-					if riskOn {
-						h.risk = risk.Placeholders(h.addr.Address, risk.Options{})
-					}
+					h.risk = risk.Placeholders(h.addr.Address, riskOpts)
 				}
 			}
 			s.update(func() {
@@ -651,7 +672,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 			s.update(func() { s.censor = rs })
 		})
 	}
-	plan := stackPlan{c: &c, s: s, keys: cfg.Keys, checks: checks, catalogs: catalogs, risk: riskOn}
+	plan := stackPlan{c: &c, s: s, keys: cfg.Keys, checks: checks, catalogs: catalogs, risk: riskOpts, ranges: groups["network"]}
 	var stacks sync.WaitGroup
 	for _, h := range s.hosts {
 		if h.addr.Address.IsValid() {
@@ -667,7 +688,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 			if err != nil {
 				s.update(func() { s.route = &route.Report{Method: "none", Note: "skipped: " + err.Error()} })
 			} else {
-				routeNet = netx.New(opts, policy, led)
+				routeNet = newNet(opts, policy, led)
 			}
 		}
 		if routeNet != nil {
@@ -686,7 +707,7 @@ func collectIP(ctx context.Context, cp *common, f ipFlags) (*report.Report, erro
 				benchOpts.Net, benchOpts.Iperf = false, false
 				skipped = "network tests skipped: " + err.Error()
 			} else {
-				benchNet = netx.New(opts, policy, led)
+				benchNet = newNet(opts, policy, led)
 			}
 		}
 		progress := benchProgress(&c, s, screen)
@@ -742,7 +763,8 @@ type stackPlan struct {
 	keys     config.Keys
 	checks   []probe.Check
 	catalogs []string
-	risk     bool
+	risk     risk.Options
+	ranges   bool
 }
 
 func (p stackPlan) checkHost(ctx context.Context, h *hostRun) {
@@ -758,12 +780,10 @@ func (p stackPlan) checkHost(ctx context.Context, h *hostRun) {
 		p.s.update(func() { h.regional = slots(probe.Placeholders(regional)) })
 		env.Done = func(i int, rs []probe.Result) { p.s.update(func() { h.regional[i] = rs }) }
 		probe.Run(ctx, env, h.family, ip, regional)
-		if p.risk {
-			rs := risk.Run(ctx, h.nets[h.family], ip, risk.Options{})
-			p.s.update(func() { h.risk = rs })
-		}
+		rs := risk.Run(ctx, h.nets[h.family], ip, p.risk)
+		p.s.update(func() { h.risk = rs })
 	}
-	if p.risk {
+	if p.ranges {
 		rs := risk.Offline(p.c.dir(), ip, firstASN(h.geo))
 		p.s.update(func() { h.offline = rs })
 	}
@@ -1192,6 +1212,7 @@ func cmdCompare(args []string) error {
 		return err
 	}
 	if len(reps) == 2 && !c.json && !c.prom {
+		noteGroups(reps[0], reps[1], c.language())
 		fmt.Println()
 		report.WriteDiff(os.Stdout, c.color(), "A", "B", report.Diff(reps[0], reps[1]))
 	}
@@ -1254,6 +1275,7 @@ func cmdDiff(args []string) error {
 			reps[i] = r.Scrubbed()
 		}
 	}
+	noteGroups(reps[0], reps[1], c.language())
 	changes := report.Diff(reps[0], reps[1])
 	if c.json {
 		enc := json.NewEncoder(os.Stdout)
@@ -1388,7 +1410,7 @@ func dataUpdate(ctx context.Context, c *common, ids []string) error {
 		return err
 	}
 	led := ledger.New()
-	n := netx.New(opts, policy, led)
+	n := newNet(opts, policy, led)
 	var failed int
 	for _, s := range srcs {
 		fmt.Printf("%-18s ", s.ID)
@@ -1488,7 +1510,7 @@ func cmdCensor(ctx context.Context, args []string) error {
 	defer dbs.Close()
 	opts.Locate = locator(dbs)
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "censor", mask: c.mask, dbs: dbs, led: led, censor: censor.Placeholders(opts)}
 	screen := startScreen(&c, s)
 	defer screen.stop()
@@ -1551,7 +1573,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		return err
 	}
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "bench", mask: c.mask, led: led}
 	screen := startScreen(&c, s)
 	defer screen.stop()
@@ -1657,7 +1679,7 @@ func cmdRoute(ctx context.Context, args []string) error {
 	defer dbs.Close()
 	opts.ASN = asnLookup(dbs)
 	led := ledger.New()
-	n := netx.New(netOpts, policy, led)
+	n := newNet(netOpts, policy, led)
 	s := &session{mode: "route", mask: c.mask, dbs: dbs, led: led}
 	screen := startScreen(&c, s)
 	defer screen.stop()

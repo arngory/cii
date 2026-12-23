@@ -27,6 +27,7 @@ func Short(err error) string {
 func IsRefused(err error) bool     { return isErrno(err, errnoRefused) }
 func IsReset(err error) bool       { return isErrno(err, errnoReset) }
 func IsUnreachable(err error) bool { return isErrno(err, errnoUnreachable) }
+func IsTooBig(err error) bool      { return isErrno(err, errnoTooBig) }
 
 func IsTimeout(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) || isErrno(err, errnoTimedOut) {

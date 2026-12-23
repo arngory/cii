@@ -129,3 +129,17 @@ func TestLocalChecksAddTheOtherStack(t *testing.T) {
 		t.Errorf("otherRoute = %+v", r)
 	}
 }
+
+func TestSourceInterfaceSaysHowItIsBound(t *testing.T) {
+	noProxyEnv(t)
+	src := netip.MustParseAddr("127.0.0.1")
+	missing := netx.New(netx.Options{Family: netx.IPv4, Source: src, Iface: "cii-no-such-if0"}, netx.NewPolicy(), nil)
+	r := routeCheck(missing)
+	if r.Service != "Source interface" || !strings.Contains(r.Reason, "only the source address is bound (") || !strings.Contains(r.Reason, "route by destination") {
+		t.Errorf("failed binding = %+v", r)
+	}
+	plain := netx.New(netx.Options{Family: netx.IPv4, Source: src}, netx.NewPolicy(), nil)
+	if r := routeCheck(plain); strings.Contains(r.Reason, "bound") {
+		t.Errorf("--source without --iface mentions binding: %+v", r)
+	}
+}

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,5 +66,46 @@ func TestDiffAndDetailedExits(t *testing.T) {
 	b.WriteDetailed(&out, false)
 	if !strings.Contains(out.String(), "exit 1") || !strings.Contains(out.String(), "198.51.100.7") {
 		t.Errorf("detailed report misses the exit:\n%s", out.String())
+	}
+}
+
+func TestDiffOfDifferentGroups(t *testing.T) {
+	full, part := Demo("online"), Demo("online")
+	full.Groups = []string{"ip", "region", "streaming", "ai", "censor-dns"}
+	part.Groups = []string{"ip", "streaming"}
+	part.IPv4.Region, part.Censor, part.Bench = nil, nil, nil
+	part.IPv4.SetServices([]probe.Result{{Group: "streaming", Service: "Netflix", Status: probe.No}})
+	got := Diff(full, part)
+	if len(got) != 1 || !strings.Contains(got[0].Item, "Netflix") {
+		t.Errorf("a check that was not run is reported as a change: %+v", got)
+	}
+	part.Groups = full.Groups
+	if len(Diff(full, part)) < 5 {
+		t.Error("equal groups must be compared in full")
+	}
+	part.Groups = []string{"ip", "streaming"}
+	var found bool
+	for _, f := range Analyze(part, "en") {
+		found = found || strings.HasPrefix(f.Title, "Not checked in this run: region") && !strings.Contains(f.Title, "streaming")
+	}
+	if !found {
+		t.Error("the analysis does not say what was not checked")
+	}
+}
+
+func TestDiffKeepsFactorsOfSharedSources(t *testing.T) {
+	changed := func(groups ...string) bool {
+		a, b := Demo("online"), Demo("online")
+		a.Groups, b.Groups = []string{"ip", "region", "reputation", "mail", "network"}, groups
+		for i := range b.IPv4.Profile.Factors {
+			b.IPv4.Profile.Factors[i].Hits = []string{"example"}
+		}
+		return slices.ContainsFunc(Diff(a, b), func(c Change) bool { return c.Section == "IPv4 factors" })
+	}
+	if !changed("ip", "region", "reputation", "network") {
+		t.Error("a new risk factor is hidden because mail was not checked")
+	}
+	if changed("ip", "region", "network") {
+		t.Error("factors are compared although one run did not check reputation")
 	}
 }

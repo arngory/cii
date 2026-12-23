@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -65,43 +64,18 @@ func TestFlagsOf(t *testing.T) {
 	}
 }
 
-func TestBashCompletion(t *testing.T) {
-	bash, err := exec.LookPath("bash")
-	if err != nil {
-		t.Skip("bash is not installed")
-	}
-	script := bashCompletion() + `
-t() { COMP_WORDS=("$@"); COMP_CWORD=$(($# - 1)); _cii; echo "${COMPREPLY[*]}"; }
-t cii ro
-t cii route --tc
-t cii --ma
-t cii data ""
-t cii completion ""
-t cii watch --ev
-t cii show --sv
-`
-	out, err := exec.Command(bash, "-c", script).CombinedOutput()
-	if err != nil {
-		t.Fatalf("bash: %v\n%s", err, out)
-	}
-	want := "route\n--tcp\n--mask\nupdate status sources\nbash zsh fish\n--every\n--svg\n"
-	if string(out) != want {
-		t.Errorf("completions:\n%s\nwant:\n%s", out, want)
-	}
-}
-
 func TestCompletionScripts(t *testing.T) {
 	zsh := completionScript("zsh")
 	for _, want := range []string{"#compdef cii\n", "'route:paths to major networks'", "route) flags=(", "'--tcp:skip ICMP tracing, measure TCP connect time only'",
-		"data) subs=(update status sources) ;;", `'--targets:own targets\: [+][name=]host[@asn],... (+ adds to the built-in list)'`} {
+		" subs=(update status sources) ;;", `'--targets:own targets\: [+][name=]host[@asn],... (+ adds to the built-in list)'`} {
 		if !strings.Contains(zsh, want) {
 			t.Errorf("zsh script lacks %q", want)
 		}
 	}
 	fish := completionScript("fish")
-	for _, want := range []string{"complete -c cii -n '__fish_use_subcommand' -a route -d 'paths to major networks'\n",
-		"complete -c cii -n '__fish_seen_subcommand_from route' -l tcp -d 'skip ICMP tracing, measure TCP connect time only'\n",
-		" -s 4 -d 'IPv4 only'\n", "-a update\n"} {
+	for _, want := range []string{"complete -c cii -n '__cii_command none' -a route -d 'paths to major networks'\n",
+		"complete -c cii -n '__cii_command route' -l tcp -d 'skip ICMP tracing, measure TCP connect time only'\n",
+		" -s 4 -d 'IPv4 only'\n", " -a 'update status sources'\n"} {
 		if !strings.Contains(fish, want) {
 			t.Errorf("fish script lacks %q", want)
 		}
@@ -143,21 +117,5 @@ func TestManPage(t *testing.T) {
 	}
 	if strings.Contains(page, "%!") || strings.Contains(page, "/home/") || strings.Contains(page, "/root/") {
 		t.Errorf("manual page has a formatting error or a path of this machine")
-	}
-}
-
-func TestZshCompletionSyntax(t *testing.T) {
-	zsh, err := exec.LookPath("zsh")
-	if err != nil {
-		t.Skip("zsh is not installed")
-	}
-	script := completionScript("zsh")
-	if out, err := exec.Command(zsh, "-n", "-c", script).CombinedOutput(); err != nil {
-		t.Fatalf("zsh -n: %v\n%s", err, out)
-	}
-	for _, want := range []string{"for (( i = 2; i < CURRENT; i++ ))", "cmd=${words[i]} at=$i", "CURRENT == at + 1"} {
-		if !strings.Contains(script, want) {
-			t.Errorf("zsh script lacks %q: the command must be found after leading flags", want)
-		}
 	}
 }

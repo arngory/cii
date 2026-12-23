@@ -84,7 +84,7 @@ If the HTTP checks fail while the HTTPS pair matches, the path rewrites unencryp
 
 ## DPI and geoblocking
 
-The domain lists are carried over from censorcheck unchanged: 18 "DPI" (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) and 10 "geoblock" (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). For each domain a `GET` is made over HTTP (without following redirects) and over HTTPS (following redirects within the same site) with an honest User-Agent.
+The domain lists are carried over from censorcheck (Copilot at its new address `copilot.com`, which `copilot.microsoft.com` redirects to): 18 "DPI" (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) and 10 "geoblock" (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). For each domain a `GET` is made over HTTP (without following redirects) and over HTTPS (following redirects within the same site) with an honest User-Agent.
 
 Classification:
 
@@ -113,6 +113,7 @@ The `transport` mode shows what happens to UDP: without it calls, WireGuard, QUI
 |---|---|
 | `NAT (STUN)` | a STUN Binding request (RFC 5389) from one local port to `stun.cloudflare.com:3478` and `stun.l.google.com:19302`; the servers answer with the address and port the request came from |
 | `QUIC www.google.com`, `QUIC www.cloudflare.com` | a QUIC v1 handshake on UDP 443 with ALPN `h3` and the usual certificate check; after the handshake the connection is closed, there are no HTTP/3 requests |
+| `Path MTU` | ICMP echo requests to `1.1.1.1` (for IPv6, `2606:4700:4700::1111`) with fragmentation forbidden. First a set of common sizes from the interface MTU (no more than 1500) down to 576 (for IPv6, 1280), then a search between the largest size that got through and the smallest that did not; every size is sent twice, and the first size that failed is tried once more. At most six rounds and 120 packets; the wait for answers follows the measured round trip, no longer than 2 s |
 
 | NAT result | Meaning |
 |---|---|
@@ -127,7 +128,22 @@ The `carrier-grade NAT` note is added when the local address is from 100.64.0.0/
 
 `QUIC` is `yes` if the handshake completed; `no` with the reason: no answer (UDP 443 is closed or QUIC is filtered), the certificate failed the check, another error. With a proxy the mode is not run: UDP does not go through an HTTP proxy.
 
-In the Local group, next to the default route, `Interface MTU` shows the MTU of the interface the traffic leaves through. This is a local value, not the path MTU: measuring that with probes that forbid fragmentation is not done yet.
+| Path MTU result | Meaning |
+|---|---|
+| `yes` 1500 bytes | full-size packets get through |
+| `yes` the MTU of INTERFACE itself | the path carries everything the interface sends; the interface's own MTU is below 1500 |
+| `yes` … "too big" notice | larger packets do not get through, but a router says so (ICMP Fragmentation Needed or Packet Too Big, with the MTU it names in brackets): path MTU discovery works |
+| `partial` black hole | larger packets vanish without a notice: path MTU discovery does not work, large TCP transfers rely only on MSS clamping somewhere on the way |
+| `yes` larger packets do not get through | larger packets do not get through; this socket cannot see notices (see below) |
+| `?` | not a single echo reply (ICMP is filtered), no rights for ICMP, the system is not supported, a proxy is in effect |
+
+The size is the whole IP packet with headers, like the MTU in the interface settings. If the search did not converge (interrupted, answers were lost), a range is shown.
+
+ICMP is needed. As root or with `CAP_NET_RAW` a raw socket is used: it also sees router notices, so it tells a black hole from a smaller MTU that the path reports. Without privileges a ping socket is used: on macOS it is always available, on Linux if the user's group is in `net.ipv4.ping_group_range`; it sees only echo replies, so the result is just the size. If neither is available, the row is `?` with a hint. Fragmentation is forbidden on Linux with `IP_MTU_DISCOVER`/`IPV6_MTU_DISCOVER` in `PROBE` mode (a path MTU the kernel remembers does not get in the way of the probes), on macOS with `IP_DONTFRAG`/`IPV6_DONTFRAG`; on other systems except Windows the row is `?` not supported. With `--iface` the socket is bound to the interface and the upper bound is its MTU. Checked on Linux on a bench of three network namespaces: a 1400-byte bottleneck with and without a notice, an interface MTU below 1500, a raw and a ping socket; not checked on a live network on macOS.
+
+On Windows no administrator rights are needed: the probes go through the system ICMP API (`IcmpSendEcho2Ex`, the one `ping` uses) with the DF flag. A "packet too big" refusal comes either from a router or from the system itself once it has remembered the path MTU; both are shown as a "too big" notice, and the API does not give the size named in it. Silence instead of a refusal is a black hole. Over IPv6 the row is `?`: this API cannot forbid fragmentation, the system splits large probes itself and the result would always be too high. With `--iface` the interface address is used. Not fragmenting is checked in CI on an interface with MTU 1300; it has not been checked on a live network with a bottleneck.
+
+In the Local group, next to the default route, `Interface MTU` shows the MTU of the interface the traffic leaves through. This is a local value; the MTU of the whole path is the `Path MTU` row above.
 
 ## Telegram
 

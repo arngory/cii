@@ -9,4 +9,5 @@ var (
 	errnoReset       = []syscall.Errno{syscall.ECONNRESET}
 	errnoUnreachable = []syscall.Errno{syscall.ENETUNREACH, syscall.EHOSTUNREACH}
 	errnoTimedOut    = []syscall.Errno{syscall.ETIMEDOUT}
+	errnoTooBig      = []syscall.Errno{syscall.EMSGSIZE}
 )

@@ -13,7 +13,9 @@ import (
 	"math/big"
 	"net"
 	"net/netip"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -294,7 +296,7 @@ func TestQUICOverLoopback(t *testing.T) {
 
 func TestTransportRules(t *testing.T) {
 	rules := Rules(Options{Modes: []string{"transport"}})
-	want := map[string]bool{"stun.cloudflare.com": true, "stun.l.google.com": true, "www.google.com": true, "www.cloudflare.com": true}
+	want := map[string]bool{"stun.cloudflare.com": true, "stun.l.google.com": true, "www.google.com": true, "www.cloudflare.com": true, "1.1.1.1": true, "2606:4700:4700::1111": true}
 	for _, r := range rules {
 		if !want[r.Pattern] || r.Module != Module || r.Purpose == "" {
 			t.Errorf("unexpected rule %+v", r)
@@ -427,5 +429,38 @@ func TestFetchRecordsTheHostThatFailed(t *testing.T) {
 	ln.Close()
 	if o := r.fetchOnce(context.Background(), "http", target, false); o.Err == nil || o.Host != "127.0.0.1" {
 		t.Errorf("failed outcome = %+v", o)
+	}
+}
+
+func TestQUICOutcome(t *testing.T) {
+	sendErr := func(errno syscall.Errno) error {
+		return &net.OpError{Op: "write", Net: "udp", Err: os.NewSyscallError("sendto", errno)}
+	}
+	for name, c := range map[string]struct {
+		err         error
+		interrupted bool
+		status      probe.Status
+		reason      string
+	}{
+		"done":        {nil, false, probe.Yes, "QUIC handshake completed"},
+		"interrupted": {context.Canceled, true, probe.Unknown, "interrupted"},
+		"timeout":     {context.DeadlineExceeded, false, probe.No, "no QUIC answer on UDP 443: blocked"},
+		"no route":    {sendErr(syscall.ENETUNREACH), false, probe.No, "no QUIC answer on UDP 443: network unreachable"},
+		"refused":     {sendErr(syscall.ECONNREFUSED), false, probe.No, "no QUIC answer on UDP 443: connection refused"},
+		"certificate": {x509.UnknownAuthorityError{}, false, probe.No, "invalid certificate in the QUIC handshake"},
+		"peer error":  {errors.New("peer closed connection: CRYPTO_ERROR"), false, probe.No, "QUIC handshake failed: peer closed connection"},
+	} {
+		status, reason := quicOutcome(c.err, c.interrupted)
+		if status != c.status || !strings.HasPrefix(reason, c.reason) {
+			t.Errorf("%s = %s %q, want %s %q…", name, status, reason, c.status, c.reason)
+		}
+	}
+}
+
+func TestQUICTimeoutIsOurs(t *testing.T) {
+	for _, timeout := range []time.Duration{time.Second, 10 * time.Second, time.Minute} {
+		if got := quicConfig("quic.example", timeout).HandshakeTimeout; got <= timeout {
+			t.Errorf("with a timeout of %s the library gives up after %s, before the check does", timeout, got)
+		}
 	}
 }

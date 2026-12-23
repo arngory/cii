@@ -3,7 +3,6 @@ package netx
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -19,13 +18,12 @@ const (
 	DNSPurpose = "dns: name lookups via "
 )
 
-var dnsRoots *x509.CertPool
-
 type DNSServer struct {
 	Name    string
 	Addrs   []netip.Addr
 	Port    string
 	TLSName string
+	DoHPath string
 }
 
 func preset(name, tlsName string, addrs ...string) DNSServer {
@@ -53,56 +51,101 @@ func DNSPresetNames() []string {
 	return names
 }
 
+const dnsForms = "expected system, one of %s (DNS over TLS; https://NAME for DNS over HTTPS), an address such as 192.0.2.53 or [2001:db8::53]:53, tls://ADDRESS#NAME or https://ADDRESS[/PATH]#NAME"
+
 func ParseDNS(spec string) (*DNSServer, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" || strings.EqualFold(spec, "system") {
 		return nil, nil
 	}
-	if p, ok := DNSPresets[strings.ToLower(spec)]; ok {
+	bad := func() error { return fmt.Errorf("--dns %q: "+dnsForms, spec, strings.Join(DNSPresetNames(), ", ")) }
+	scheme, rest := "", spec
+	for _, sch := range []string{"https://", "tls://"} {
+		if r, ok := strings.CutPrefix(spec, sch); ok {
+			scheme, rest = sch, r
+		}
+	}
+	if p, ok := DNSPresets[strings.ToLower(rest)]; ok {
+		if scheme == "https://" {
+			p.Port, p.DoHPath = "443", "/dns-query"
+		}
 		return &p, nil
 	}
 	s := DNSServer{Port: "53"}
 	addr := spec
-	if rest, ok := strings.CutPrefix(spec, "tls://"); ok {
-		var name string
-		addr, name, ok = strings.Cut(rest, "#")
+	if scheme != "" {
+		target, name, ok := strings.Cut(rest, "#")
 		if !ok || name == "" {
-			return nil, fmt.Errorf("--dns %q: DNS-over-TLS needs the certificate name: tls://ADDRESS#NAME", spec)
+			form := map[string]string{"https://": "DNS over HTTPS to an address needs the certificate name: https://ADDRESS[/PATH]#NAME",
+				"tls://": "DNS over TLS to an address needs the certificate name: tls://ADDRESS#NAME"}[scheme]
+			return nil, fmt.Errorf("--dns %q: %s", spec, form)
 		}
-		s.Port, s.TLSName = "853", name
+		addr, s.Port, s.TLSName = target, "853", name
+		if scheme == "https://" {
+			from := 0
+			if strings.HasPrefix(target, "[") {
+				from = max(strings.Index(target, "]"), 0)
+			}
+			s.Port, s.DoHPath = "443", "/dns-query"
+			if k := strings.Index(target[from:], "/"); k >= 0 {
+				addr, s.DoHPath = target[:from+k], target[from+k:]
+			}
+		}
 	}
+	a, port, err := parseDNSAddr(addr)
+	if errors.Is(err, errDNSForm) {
+		return nil, bad()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("--dns %q: %w", spec, err)
+	}
+	if port != "" {
+		s.Port = port
+	}
+	s.Addrs, s.Name = []netip.Addr{a}, a.String()
+	return &s, nil
+}
+
+var errDNSForm = errors.New("not an address")
+
+func parseDNSAddr(addr string) (netip.Addr, string, error) {
 	bare := addr
 	if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") && strings.Contains(addr, ":") {
 		bare = addr[1 : len(addr)-1]
 	}
-	ap, err := netip.ParseAddrPort(addr)
-	if err == nil && ap.Port() == 0 {
-		return nil, fmt.Errorf("--dns %q: port 0 is not a port", spec)
-	}
-	if err == nil {
-		s.Port = fmt.Sprint(ap.Port())
-	} else if a, perr := netip.ParseAddr(bare); perr == nil && (bare == addr || a.Is6()) {
-		ap = netip.AddrPortFrom(a, 0)
+	var a netip.Addr
+	port := ""
+	if ap, err := netip.ParseAddrPort(addr); err == nil {
+		if ap.Port() == 0 {
+			return a, "", errors.New("port 0 is not a port")
+		}
+		a, port = ap.Addr(), fmt.Sprint(ap.Port())
+	} else if p, err := netip.ParseAddr(bare); err == nil && (bare == addr || p.Is6()) {
+		a = p
 	} else {
-		return nil, fmt.Errorf("--dns %q: expected system, one of %s, an address such as 192.0.2.53 or [2001:db8::53]:53, or tls://ADDRESS#NAME", spec, strings.Join(DNSPresetNames(), ", "))
+		return a, "", errDNSForm
 	}
-	if ap.Addr().Zone() != "" {
-		return nil, fmt.Errorf("--dns %q: an address with a zone is not supported", spec)
+	if a.Zone() != "" {
+		return a, "", errors.New("an address with a zone is not supported")
 	}
-	s.Addrs = []netip.Addr{ap.Addr().Unmap()}
-	s.Name = ap.Addr().Unmap().String()
-	return &s, nil
+	return a.Unmap(), port, nil
 }
 
 func (s *DNSServer) proto() string {
-	if s.TLSName != "" {
+	switch {
+	case s.DoHPath != "":
+		return "doh"
+	case s.TLSName != "":
 		return "dot"
 	}
 	return "dns"
 }
 
 func (s *DNSServer) Label() string {
-	if s.TLSName != "" {
+	switch {
+	case s.DoHPath != "":
+		return s.Name + " over HTTPS"
+	case s.TLSName != "":
 		return s.Name + " over TLS"
 	}
 	return s.Name
@@ -134,13 +177,15 @@ func (s *DNSServer) ordered() []netip.Addr {
 	return out
 }
 
-func (n *Net) allowResolver(host, proto string) (Rule, error) {
+func (n *Net) allowResolver(ctx context.Context, host, proto string) (Rule, error) {
 	rule, ok := n.policy.Match(DNSModule, host)
 	if !ok {
 		n.ledger.Blocked(DNSModule, "not declared", normalizeHost(host), proto)
 		return rule, &BlockedError{Module: DNSModule, Host: host}
 	}
-	n.ledger.Request(DNSModule, rule.Purpose, ledgerHost(rule, host), proto)
+	if q, ok := ctx.Value(dohKey{}).(*dohQuery); !ok || q.first(host) {
+		n.ledger.Request(DNSModule, rule.Purpose, ledgerHost(rule, host), proto)
+	}
 	return rule, nil
 }
 
@@ -162,10 +207,18 @@ func (n *Net) dnsCandidates() []netip.Addr {
 
 func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) {
 	s := n.opts.DNS
+	if s.DoHPath != "" {
+		return &dohConn{n: n, ctx: ctx}, nil
+	}
 	base := "udp"
 	if strings.HasPrefix(network, "tcp") || s.TLSName != "" {
 		base = "tcp"
 	}
+	return n.resolverConn(ctx, base, nil)
+}
+
+func (n *Net) resolverConn(ctx context.Context, base string, alpn []string) (net.Conn, error) {
+	s := n.opts.DNS
 	candidates := n.dnsCandidates()
 	if len(candidates) == 0 {
 		return nil, fmt.Errorf("%s has no address of the source address family", s.Label())
@@ -177,7 +230,7 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 			errs = append(errs, ctx.Err())
 			break
 		}
-		rule, err := n.allowResolver(a.String(), s.proto())
+		rule, err := n.allowResolver(ctx, a.String(), s.proto())
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -186,7 +239,7 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 		if deadline, ok := ctx.Deadline(); ok && i < len(candidates)-1 {
 			try, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
 		}
-		d := net.Dialer{Timeout: n.opts.Timeout}
+		d := net.Dialer{Timeout: n.opts.Timeout, Control: n.dialControl()}
 		if src.IsValid() {
 			if base == "tcp" {
 				d.LocalAddr = &net.TCPAddr{IP: src.AsSlice()}
@@ -196,7 +249,7 @@ func (n *Net) dnsDial(ctx context.Context, network, _ string) (net.Conn, error) 
 		}
 		c, err := d.DialContext(try, base, net.JoinHostPort(a.String(), s.Port))
 		if err == nil && s.TLSName != "" {
-			tc := tls.Client(c, &tls.Config{ServerName: s.TLSName, MinVersion: tls.VersionTLS12, RootCAs: dnsRoots})
+			tc := tls.Client(c, &tls.Config{ServerName: s.TLSName, MinVersion: tls.VersionTLS12, RootCAs: n.dnsRoots, NextProtos: alpn})
 			if err = tc.HandshakeContext(try); err != nil {
 				c.Close()
 			} else {

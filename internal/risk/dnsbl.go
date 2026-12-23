@@ -101,6 +101,7 @@ func (m MailOptions) port() int {
 type Options struct {
 	NoDNSBL    bool
 	NoMail     bool
+	NoPTR      bool
 	Mail       MailOptions
 	ResolvConf string
 	Resolver   *netx.DNSServer
@@ -116,8 +117,10 @@ func Rules(opts Options) []netx.Rule {
 	if !opts.NoMail {
 		rules = append(rules, netx.Rule{Module: Module, Pattern: opts.Mail.host(), Purpose: Module + ": outbound SMTP port 25"})
 	}
-	for _, zone := range []string{"in-addr.arpa", "ip6.arpa"} {
-		rules = append(rules, netx.Rule{Module: Module, Pattern: "*." + zone, Purpose: Module + ": reverse DNS (PTR) of the checked address"})
+	if !opts.NoPTR {
+		for _, zone := range []string{"in-addr.arpa", "ip6.arpa"} {
+			rules = append(rules, netx.Rule{Module: Module, Pattern: "*." + zone, Purpose: Module + ": reverse DNS (PTR) of the checked address"})
+		}
 	}
 	return rules
 }
@@ -177,7 +180,9 @@ func slots(ip netip.Addr, opts Options, status probe.Status, reason string) []pr
 			out = append(out, probe.Result{Group: DNSBL, Service: z.Zone, Status: status, Reason: reason})
 		}
 	}
-	out = append(out, probe.Result{Group: Network, Service: PTRService, Status: status, Reason: reason})
+	if !opts.NoPTR {
+		out = append(out, probe.Result{Group: Network, Service: PTRService, Status: status, Reason: reason})
+	}
 	if !opts.NoMail {
 		out = append(out, probe.Result{Group: Mail, Service: smtpService, Status: status, Reason: reason})
 	}
@@ -189,7 +194,9 @@ func run(ctx context.Context, r resolver, d dialer, timeout time.Duration, ip ne
 	if !opts.NoDNSBL {
 		out = append(out, checkDNSBL(ctx, r, ip, opts)...)
 	}
-	out = append(out, checkPTR(ctx, r, ip))
+	if !opts.NoPTR {
+		out = append(out, checkPTR(ctx, r, ip))
+	}
 	if !opts.NoMail {
 		out = append(out, checkSMTP(ctx, d, opts.Mail, timeout))
 	}

@@ -16,6 +16,7 @@ type command struct {
 	name, help string
 	sub        []string
 	probe      []string
+	files      bool
 }
 
 var shells = []string{"bash", "zsh", "fish"}
@@ -27,12 +28,13 @@ var commands = []command{
 	{name: "censor", help: "censorship checks only", probe: []string{"censor"}},
 	{name: "bench", help: "benchmark only", probe: []string{"bench"}},
 	{name: "route", help: "paths to major networks", probe: []string{"route"}},
-	{name: "diff", help: "what changed between two runs", probe: []string{"diff"}},
-	{name: "show", help: "print a past run again", probe: []string{"show"}},
-	{name: "analyze", help: "conclusions drawn from a past run", probe: []string{"analyze"}},
-	{name: "stats", help: "which checks did not always answer", probe: []string{"stats"}},
-	{name: "compare", help: "reports from different machines side by side", probe: []string{"compare"}},
+	{name: "diff", help: "what changed between two runs", probe: []string{"diff"}, files: true},
+	{name: "show", help: "print a past run again", probe: []string{"show"}, files: true},
+	{name: "analyze", help: "conclusions drawn from a past run", probe: []string{"analyze"}, files: true},
+	{name: "stats", help: "which checks did not always answer", probe: []string{"stats"}, files: true},
+	{name: "compare", help: "reports from different machines side by side", probe: []string{"compare"}, files: true},
 	{name: "watch", help: "repeat the check and print what changed", probe: []string{"watch"}},
+	{name: "groups", help: "list the groups of checks for --only and --skip", probe: []string{"groups"}},
 	{name: "completion", help: "print a shell completion script", sub: shells},
 	{name: "man", help: "print the manual page"},
 	{name: "version", help: "print the version"},
@@ -41,6 +43,7 @@ var commands = []command{
 
 type flagInfo struct {
 	name, usage string
+	value       bool
 }
 
 var (
@@ -52,7 +55,10 @@ func parseFlags(fs *flag.FlagSet, args []string) error {
 	if listing == nil {
 		return fs.Parse(args)
 	}
-	fs.VisitAll(func(f *flag.Flag) { *listing = append(*listing, flagInfo{f.Name, f.Usage}) })
+	fs.VisitAll(func(f *flag.Flag) {
+		b, ok := f.Value.(interface{ IsBoolFlag() bool })
+		*listing = append(*listing, flagInfo{f.Name, f.Usage, !ok || !b.IsBoolFlag()})
+	})
 	return errListed
 }
 
@@ -110,120 +116,6 @@ func completionScript(shell string) string {
 	return fishCompletion()
 }
 
-func bashCompletion() string {
-	var b strings.Builder
-	b.WriteString(`_cii() {
-	local cur cmd i
-	cur="${COMP_WORDS[COMP_CWORD]}"
-	cmd=""
-	for ((i = 1; i < COMP_CWORD; i++)); do
-		case "${COMP_WORDS[i]}" in
-		-*) ;;
-		*)
-			cmd="${COMP_WORDS[i]}"
-			break
-			;;
-		esac
-	done
-	COMPREPLY=()
-	case "$cur" in
-	-*)
-		case "$cmd" in
-`)
-	for _, c := range commands[1:] {
-		if opts := options(c); len(opts) > 0 {
-			fmt.Fprintf(&b, "\t\t%s) COMPREPLY=($(compgen -W \"%s\" -- \"$cur\")) ;;\n", c.name, strings.Join(opts, " "))
-		}
-	}
-	fmt.Fprintf(&b, "\t\t*) COMPREPLY=($(compgen -W \"%s\" -- \"$cur\")) ;;\n\t\tesac\n\t\t;;\n\t*)\n\t\tcase \"$cmd\" in\n", strings.Join(options(commands[0]), " "))
-	fmt.Fprintf(&b, "\t\t\"\") COMPREPLY=($(compgen -W \"%s\" -- \"$cur\")) ;;\n", strings.Join(commandNames(), " "))
-	for _, c := range commands {
-		if len(c.sub) > 0 {
-			fmt.Fprintf(&b, "\t\t%s) COMPREPLY=($(compgen -W \"%s\" -- \"$cur\")) ;;\n", c.name, strings.Join(c.sub, " "))
-		}
-	}
-	b.WriteString("\t\tesac\n\t\t;;\n\tesac\n}\ncomplete -o default -F _cii cii\n")
-	return b.String()
-}
-
-var zshEscape = strings.NewReplacer(`\`, `\\`, "'", `'\''`, ":", `\:`)
-
-func zshItem(name, help string) string {
-	return "'" + zshEscape.Replace(name) + ":" + zshEscape.Replace(help) + "'"
-}
-
-func zshFlags(c command) string {
-	var parts []string
-	for _, f := range flagsOf(c) {
-		parts = append(parts, zshItem(option(f.name), f.usage))
-	}
-	return strings.Join(parts, " ")
-}
-
-func zshCompletion() string {
-	var b strings.Builder
-	b.WriteString("#compdef cii\n\n_cii() {\n\tlocal -a commands flags subs\n\tcommands=(\n")
-	for _, c := range commands {
-		fmt.Fprintf(&b, "\t\t%s\n", zshItem(c.name, c.help))
-	}
-	b.WriteString("\t)\n\tlocal cmd=\"\" at=0 i\n\tfor (( i = 2; i < CURRENT; i++ )); do\n\t\tif [[ ${words[i]} != -* ]]; then\n\t\t\tcmd=${words[i]} at=$i\n\t\t\tbreak\n\t\tfi\n\tdone\n\tcase $cmd in\n")
-	for _, c := range commands[1:] {
-		if flags := zshFlags(c); flags != "" {
-			fmt.Fprintf(&b, "\t%s) flags=(%s) ;;\n", c.name, flags)
-		}
-	}
-	fmt.Fprintf(&b, "\t*) flags=(%s) ;;\n\tesac\n\tcase $cmd in\n", zshFlags(commands[0]))
-	for _, c := range commands {
-		if len(c.sub) > 0 {
-			fmt.Fprintf(&b, "\t%s) subs=(%s) ;;\n", c.name, strings.Join(c.sub, " "))
-		}
-	}
-	b.WriteString(`	esac
-	if [[ ${words[CURRENT]} == -* ]]; then
-		_describe -o 'flag' flags
-	elif [[ -z $cmd ]]; then
-		_describe 'command' commands
-	elif (( ${#subs} > 0 && CURRENT == at + 1 )); then
-		compadd -a subs
-	else
-		_files
-	fi
-}
-
-_cii "$@"
-`)
-	return b.String()
-}
-
-func fishQuote(s string) string {
-	return "'" + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), "'", `\'`) + "'"
-}
-
-func fishCompletion() string {
-	var b strings.Builder
-	names := strings.Join(commandNames(), " ")
-	for _, c := range commands {
-		fmt.Fprintf(&b, "complete -c cii -n '__fish_use_subcommand' -a %s -d %s\n", c.name, fishQuote(c.help))
-		for _, s := range c.sub {
-			fmt.Fprintf(&b, "complete -c cii -f -n '__fish_seen_subcommand_from %s; and not __fish_seen_subcommand_from %s' -a %s\n", c.name, strings.Join(c.sub, " "), s)
-		}
-	}
-	flags := func(c command, cond string) {
-		for _, f := range flagsOf(c) {
-			kind := "-l"
-			if len(f.name) == 1 {
-				kind = "-s"
-			}
-			fmt.Fprintf(&b, "complete -c cii -n %s %s %s -d %s\n", fishQuote(cond), kind, f.name, fishQuote(f.usage))
-		}
-	}
-	flags(commands[0], "not __fish_seen_subcommand_from "+names+"; or __fish_seen_subcommand_from ip")
-	for _, c := range commands[1:] {
-		flags(c, "__fish_seen_subcommand_from "+c.name)
-	}
-	return b.String()
-}
-
 var (
 	usageEntry = regexp.MustCompile(`^  (\S.*?)(?:\s{2,}(.*))?$`)
 	roffEscape = strings.NewReplacer(`\`, `\e`, "-", `\-`)
@@ -254,6 +146,8 @@ func manPage() string {
 				title = "Commands"
 			}
 			fmt.Fprintf(&b, ".SH %s\n", roff(strings.ToUpper(title)))
+		case strings.TrimSpace(line) != "":
+			fmt.Fprintln(&b, roff(strings.TrimSpace(line)))
 		}
 	}
 	var shared []string

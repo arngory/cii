@@ -70,37 +70,46 @@ var analysisRU = map[string]string{
 	"The resolver passes your subnet on to name servers (ECS)":                                                                                "Резолвер передаёт вашу подсеть серверам имён (ECS)",
 	"The sites' name servers learn the network a query came from, though not the exact address.":                                              "Серверы имён сайтов узнают сеть, из которой пришёл запрос, но не точный адрес.",
 	"Interface MTU is %s": "MTU интерфейса — %s",
+	"Large packets vanish on the way: path MTU is %d bytes": "Крупные пакеты пропадают по пути: MTU пути — %d байт",
+	"No ICMP notice comes back, so path MTU discovery cannot work: TCP connections can hang on large transfers unless something clamps MSS. An interface or tunnel MTU no larger than this avoids it.": "Уведомление ICMP не возвращается, поэтому определение MTU пути не работает: TCP-соединения могут зависать на больших передачах, если MSS никто не ограничивает. Помогает MTU интерфейса или туннеля не больше этого значения.",
+	"Path MTU is %d bytes": "MTU пути — %d байт",
+	"Something on the way, such as a tunnel or PPPoE, carries smaller packets than the interface sends.":            "Что-то по пути, например туннель или PPPoE, пропускает пакеты меньше тех, что отправляет интерфейс.",
 	"Below 1500 there is a tunnel or PPPoE on the way; large packets are fragmented or rely on path MTU discovery.": "Меньше 1500 — на пути туннель или PPPoE; большие пакеты фрагментируются или зависят от определения MTU пути.",
 	"UDP does not get through: no STUN server answered":                                                             "UDP не проходит: не ответил ни один STUN-сервер",
 	"Calls, WireGuard, QUIC and peer-to-peer connections rely on UDP.":                                              "От UDP зависят звонки, WireGuard, QUIC и прямые соединения между узлами.",
 	"NAT is symmetric": "NAT симметричный",
-	"Each destination gets its own port mapping, so peer-to-peer connections need a relay.":                                                                                   "Для каждого адресата выдаётся свой порт, поэтому прямым соединениям между узлами нужен ретранслятор.",
-	"Carrier-grade NAT: the public address is shared with other subscribers":                                                                                                  "NAT оператора (CGNAT): публичный адрес общий с другими абонентами",
-	"Inbound connections and port forwarding are not possible.":                                                                                                               "Входящие соединения и проброс портов невозможны.",
-	"UDP leaves through another address than HTTP":                                                                                                                            "UDP выходит через другой адрес, чем HTTP",
-	"Traffic is split between exits by protocol.":                                                                                                                             "Трафик разделён между выходами по протоколу.",
-	"Blocked by name (SNI or Host), not by address: %s":                                                                                                                       "Блокируются по имени (SNI или Host), а не по адресу: %s",
-	"The addresses themselves answer; only connections that carry the name are cut.":                                                                                          "Сами адреса отвечают; обрываются только соединения, в которых названо имя.",
-	"QUIC (HTTP/3) does not get through: %s":                                                                                                                                  "QUIC (HTTP/3) не проходит: %s",
-	"Browsers fall back to TCP; applications that need QUIC will not work.":                                                                                                   "Браузеры перейдут на TCP; приложения, которым нужен QUIC, работать не будут.",
-	"%s has an address but no working route: all %d checks failed with network unreachable":                                                                                   "%s: адрес есть, но рабочего маршрута нет — все %d проверок упали с network unreachable",
-	"The address is assigned, yet no packet gets out. Programs that try %s first wait or fail; fix the route or turn %s off on this machine.":                                 "Адрес назначен, но пакеты не уходят. Программы, которые сначала пробуют %s, ждут или падают; почините маршрут или выключите %s на этой машине.",
-	"%s is only partly routed: no route to %d of %d destinations":                                                                                                             "%s маршрутизируется частично: нет маршрута к %d из %d адресатов",
-	"Some networks answer over %s and others do not. Programs that prefer %s can fail on the unreachable ones; check the route and the firewall.":                             "Одни сети отвечают по %s, другие нет. Программы, которые предпочитают %s, могут не работать с недоступными; проверьте маршрут и межсетевой экран.",
-	"%s: no echo service answered; the address is the one on the interface":                                                                                                   "%s: ни один echo-сервис не ответил; адрес взят с интерфейса",
+	"Each destination gets its own port mapping, so peer-to-peer connections need a relay.":                                                       "Для каждого адресата выдаётся свой порт, поэтому прямым соединениям между узлами нужен ретранслятор.",
+	"Carrier-grade NAT: the public address is shared with other subscribers":                                                                      "NAT оператора (CGNAT): публичный адрес общий с другими абонентами",
+	"Inbound connections and port forwarding are not possible.":                                                                                   "Входящие соединения и проброс портов невозможны.",
+	"UDP leaves through another address than HTTP":                                                                                                "UDP выходит через другой адрес, чем HTTP",
+	"Traffic is split between exits by protocol.":                                                                                                 "Трафик разделён между выходами по протоколу.",
+	"Blocked by name (SNI or Host), not by address: %s":                                                                                           "Блокируются по имени (SNI или Host), а не по адресу: %s",
+	"The addresses themselves answer; only connections that carry the name are cut.":                                                              "Сами адреса отвечают; обрываются только соединения, в которых названо имя.",
+	"QUIC handshake broke off: %s":                                                                                                                "Рукопожатие QUIC оборвалось: %s",
+	"The server answered over UDP 443, but the handshake did not complete: something on the path may be tampering with QUIC.":                     "Сервер ответил по UDP 443, но рукопожатие не завершилось: что-то на пути может вмешиваться в QUIC.",
+	"QUIC to %s failed while %s worked":                                                                                                           "QUIC к %s не прошёл, а к %s прошёл",
+	"UDP 443 itself gets through; that server or its network does not answer QUIC from here. Browsers fall back to TCP for it.":                   "Сам UDP 443 проходит; этот сервер или его сеть не отвечает по QUIC отсюда. Браузеры перейдут для него на TCP.",
+	"QUIC (HTTP/3) does not get through: %s":                                                                                                      "QUIC (HTTP/3) не проходит: %s",
+	"Browsers fall back to TCP; applications that need QUIC will not work.":                                                                       "Браузеры перейдут на TCP; приложения, которым нужен QUIC, работать не будут.",
+	"%s has an address but no working route: all %d checks failed with network unreachable":                                                       "%s: адрес есть, но рабочего маршрута нет — все %d проверок упали с network unreachable",
+	"The address is assigned, yet no packet gets out. Programs that try %s first wait or fail; fix the route or turn %s off on this machine.":     "Адрес назначен, но пакеты не уходят. Программы, которые сначала пробуют %s, ждут или падают; почините маршрут или выключите %s на этой машине.",
+	"%s is only partly routed: no route to %d of %d destinations":                                                                                 "%s маршрутизируется частично: нет маршрута к %d из %d адресатов",
+	"Some networks answer over %s and others do not. Programs that prefer %s can fail on the unreachable ones; check the route and the firewall.": "Одни сети отвечают по %s, другие нет. Программы, которые предпочитают %s, могут не работать с недоступными; проверьте маршрут и межсетевой экран.",
+	"%s: no echo service answered; the address is the one on the interface":                                                                       "%s: ни один echo-сервис не ответил; адрес взят с интерфейса",
 	"Servers may see another address, for example a tunnel's exit, and checks over %s describe a path that barely works. Regional catalogs are not chosen from this address.": "Серверы могут видеть другой адрес, например выход туннеля, а проверки по %s описывают путь, который почти не работает. Региональные каталоги по этому адресу не выбираются.",
-	"DNS is answered by a local fake-IP proxy":                                                                                                                                "DNS отвечает локальный прокси в режиме fake-IP",
-	"Route probes were answered locally":                                                                                                                                      "На замеры маршрутов ответили локально",
-	"A local proxy, tunnel or sandbox ends the connections; path verdicts mean nothing here.":                                                                                 "Соединения завершает локальный прокси, туннель или песочница; вердикты маршрутов здесь ничего не значат.",
+	"DNS is answered by a local fake-IP proxy":                                                "DNS отвечает локальный прокси в режиме fake-IP",
+	"Route probes were answered locally":                                                      "На замеры маршрутов ответили локально",
+	"A local proxy, tunnel or sandbox ends the connections; path verdicts mean nothing here.": "Соединения завершает локальный прокси, туннель или песочница; вердикты маршрутов здесь ничего не значат.",
 	"Detours: %s":                  "Крюки: %s",
 	"Through transit networks: %s": "Через транзитные сети: %s",
 	"Unreachable: %s":              "Недоступны: %s",
 	"No hop data for routes":       "Нет данных о хопах маршрутов",
 	"No local databases":           "Нет локальных баз",
 	"Run `cii data update` for country and ASN without asking services.": "Выполните `cii data update`: страна и ASN будут определяться без обращений к сервисам.",
-	"%d checks gave no answer": "%d проверок не дали ответа",
+	"%d checks gave no answer":                                          "%d проверок не дали ответа",
+	"Not checked in this run: %s":                                       "В этом запуске не проверялось: %s",
 	"See them with --debug; `cii stats` shows which ones never answer.": "Они видны с --debug; `cii stats` покажет, какие не отвечают никогда.",
-	"Nothing unusual found": "Ничего необычного не найдено",
+	"Nothing unusual found":                                             "Ничего необычного не найдено",
 }
 
 type analysis struct {
@@ -148,6 +157,19 @@ func riskGroup(g probe.Group) bool {
 	return g == risk.Reputation || g == risk.DNSBL || g == risk.Mail || g == risk.Network
 }
 
+func missingGroups(r *Report) []string {
+	if r.Groups == nil || r.Mode != "online" || len(r.Exits) > 0 {
+		return nil
+	}
+	var out []string
+	for _, g := range []string{"region", "streaming", "ai", "web", "catalogs", "reputation", "dnsbl", "mail", "network", "censor-dns", "censor-telegram", "censor-portal", "censor-transport"} {
+		if !slices.Contains(r.Groups, g) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 func Analyze(r *Report, lang string) []Finding {
 	a := &analysis{lang: lang}
 	fams := r.families()
@@ -189,6 +211,9 @@ func Analyze(r *Report, lang string) []Finding {
 	}
 	if unanswered > 0 {
 		a.add(Info, a.t("%d checks gave no answer", unanswered), a.t("See them with --debug; `cii stats` shows which ones never answer."))
+	}
+	if skipped := missingGroups(r); len(skipped) > 0 {
+		a.add(Info, a.t("Not checked in this run: %s", strings.Join(skipped, ", ")), "")
 	}
 	order := map[string]int{Alert: 0, Warn: 1, Info: 2}
 	slices.SortStableFunc(a.out, func(x, y Finding) int { return cmp.Compare(order[x.Level], order[y.Level]) })
@@ -422,7 +447,7 @@ func leadingNumber(s string) int {
 }
 
 func (a *analysis) transport(r *Report) {
-	var named, quicDown []string
+	var named, quicDown, quicUp, quicBroken []string
 	for _, res := range r.Censor {
 		switch {
 		case strings.HasPrefix(res.Reason, "blocked by SNI") || strings.HasPrefix(res.Reason, "blocked by Host header"):
@@ -431,12 +456,21 @@ func (a *analysis) transport(r *Report) {
 				named = append(named, host)
 			}
 		case res.Group != censor.Transport && res.Group != censor.Local:
-		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No:
+		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No && strings.HasPrefix(res.Reason, "no QUIC answer"):
 			quicDown = append(quicDown, strings.TrimPrefix(res.Service, "QUIC "))
+		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.No:
+			quicBroken = append(quicBroken, strings.TrimPrefix(res.Service, "QUIC ")+": "+res.Reason)
+		case strings.HasPrefix(res.Service, "QUIC ") && res.Status == probe.Yes:
+			quicUp = append(quicUp, strings.TrimPrefix(res.Service, "QUIC "))
 		case res.Service == "Interface MTU":
 			if leadingNumber(res.Reason) < 1500 {
 				a.add(Info, a.t("Interface MTU is %s", res.Reason), a.t("Below 1500 there is a tunnel or PPPoE on the way; large packets are fragmented or rely on path MTU discovery."))
 			}
+		case res.Service == "Path MTU" && res.Status == probe.Partial:
+			a.add(Warn, a.t("Large packets vanish on the way: path MTU is %d bytes", leadingNumber(res.Reason)),
+				a.t("No ICMP notice comes back, so path MTU discovery cannot work: TCP connections can hang on large transfers unless something clamps MSS. An interface or tunnel MTU no larger than this avoids it."))
+		case res.Service == "Path MTU" && res.Status == probe.Yes && strings.Contains(res.Reason, ";") && leadingNumber(res.Reason) < 1500:
+			a.add(Info, a.t("Path MTU is %d bytes", leadingNumber(res.Reason)), a.t("Something on the way, such as a tunnel or PPPoE, carries smaller packets than the interface sends."))
 		case res.Service != "NAT (STUN)":
 		case res.Status == probe.No:
 			a.add(Warn, a.t("UDP does not get through: no STUN server answered"), a.t("Calls, WireGuard, QUIC and peer-to-peer connections rely on UDP."))
@@ -456,7 +490,15 @@ func (a *analysis) transport(r *Report) {
 	if len(named) > 0 {
 		a.add(Warn, a.t("Blocked by name (SNI or Host), not by address: %s", strings.Join(named, ", ")), a.t("The addresses themselves answer; only connections that carry the name are cut."))
 	}
-	if len(quicDown) > 0 {
+	if len(quicBroken) > 0 {
+		a.add(Warn, a.t("QUIC handshake broke off: %s", strings.Join(quicBroken, "; ")),
+			a.t("The server answered over UDP 443, but the handshake did not complete: something on the path may be tampering with QUIC."))
+	}
+	switch {
+	case len(quicDown) > 0 && len(quicUp) > 0:
+		a.add(Info, a.t("QUIC to %s failed while %s worked", strings.Join(quicDown, ", "), strings.Join(quicUp, ", ")),
+			a.t("UDP 443 itself gets through; that server or its network does not answer QUIC from here. Browsers fall back to TCP for it."))
+	case len(quicDown) > 0:
 		a.add(Info, a.t("QUIC (HTTP/3) does not get through: %s", strings.Join(quicDown, ", ")), a.t("Browsers fall back to TCP; applications that need QUIC will not work."))
 	}
 }

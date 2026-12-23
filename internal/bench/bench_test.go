@@ -192,7 +192,7 @@ func TestIperfAgainstFakeServer(t *testing.T) {
 	if run.Error != "" {
 		t.Fatalf("error: %s", run.Error)
 	}
-	if run.Port != good.port() || run.Client != clientNative || run.SendMbps <= 0 || run.RecvMbps <= 0 || run.LatencyMs <= 0 {
+	if run.Port != good.port() || run.Client != clientNative || run.SendMbps <= 0 || run.RecvMbps <= 0 || run.LatencyMs < 0 || run.LatencyMs == 0 && runtime.GOOS != "windows" {
 		t.Errorf("run = %+v", run)
 	}
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
@@ -373,6 +373,7 @@ func TestCloudflareAgainstFakeServer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/cdn-cgi/trace":
+			time.Sleep(20 * time.Millisecond)
 			fmt.Fprint(w, "fl=1\nip=1.2.3.4\ncolo=FRA\n")
 		case r.URL.Path == "/__down":
 			n, _ := strconv.ParseInt(r.URL.Query().Get("bytes"), 10, 64)
@@ -528,16 +529,41 @@ func TestSystemFromFixtures(t *testing.T) {
 
 func TestSystemIperf3Arguments(t *testing.T) {
 	src := netip.MustParseAddr("192.0.2.7")
-	got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "h.example", 5203, 10*time.Second, true), " ")
+	got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "", "h.example", 5203, 10*time.Second, true), " ")
 	if got != "-c h.example -p 5203 -P 4 -t 10 -J -4 -B 192.0.2.7 -R" {
 		t.Errorf("args = %q", got)
 	}
-	got = strings.Join(iperf3Args(netx.Options{Family: netx.IPv6}, "h.example", 5201, 300*time.Millisecond, false), " ")
+	got = strings.Join(iperf3Args(netx.Options{Family: netx.IPv6}, "", "h.example", 5201, 300*time.Millisecond, false), " ")
 	if got != "-c h.example -p 5201 -P 4 -t 1 -J -6" {
 		t.Errorf("args = %q", got)
 	}
-	if got := iperf3Args(netx.Options{}, "h", 1, time.Second, false); strings.Contains(strings.Join(got, " "), "-4") {
+	if got := iperf3Args(netx.Options{}, "", "h", 1, time.Second, false); strings.Contains(strings.Join(got, " "), "-4") {
 		t.Errorf("any-family args = %q", got)
+	}
+	if got := strings.Join(iperf3Args(netx.Options{Family: netx.IPv4, Source: src}, "wg0", "192.0.2.80", 5201, time.Second, false), " "); got != "-c 192.0.2.80 -p 5201 -P 4 -t 1 -J -4 -B 192.0.2.7 --bind-dev wg0" {
+		t.Errorf("bound args = %q", got)
+	}
+	if runtime.GOOS != "windows" {
+		dir := t.TempDir()
+		with, without := filepath.Join(dir, "iperf3-new"), filepath.Join(dir, "iperf3-old")
+		os.WriteFile(with, []byte("#!/bin/sh\necho '  --bind-dev <dev>   bind to the network interface with SO_BINDTODEVICE'\n"), 0o755)
+		os.WriteFile(without, []byte("#!/bin/sh\necho 'Usage: iperf3 [-s|-c host] [options]'\n"), 0o755)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		for _, c := range []struct {
+			ctx             context.Context
+			path, dev, want string
+		}{
+			{context.Background(), with, "wg0", ""},
+			{context.Background(), without, "", ""},
+			{context.Background(), without, "wg0", "this version cannot bind to wg0 (no --bind-dev)"},
+			{context.Background(), filepath.Join(dir, "missing"), "wg0", "could not tell whether it can bind to wg0"},
+			{ctx, with, "wg0", "could not tell whether it can bind to wg0"},
+		} {
+			if got := bindDevProblem(c.ctx, c.path, c.dev); got != c.want {
+				t.Errorf("%s to %q: %q, want %q", filepath.Base(c.path), c.dev, got, c.want)
+			}
+		}
 	}
 
 	if runtime.GOOS == "windows" {

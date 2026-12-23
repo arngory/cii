@@ -17,11 +17,27 @@ type Change struct {
 	After   string `json:"after"`
 }
 
+func SameGroups(a, b *Report) bool {
+	return a.Groups == nil || b.Groups == nil || slices.Equal(a.Groups, b.Groups)
+}
+
 func Diff(a, b *Report) []Change {
 	var out []Change
-	add := func(section, item, before, after string) {
+	same := SameGroups(a, b)
+	both := func(group string) bool {
+		return same || slices.Contains(a.Groups, group) && slices.Contains(b.Groups, group)
+	}
+	facts := same || !slices.ContainsFunc([]string{"region", "reputation", "network"}, func(group string) bool {
+		return slices.Contains(a.Groups, group) != slices.Contains(b.Groups, group)
+	})
+	always := func(section, item, before, after string) {
 		if before != after {
 			out = append(out, Change{section, item, cmpDash(before), cmpDash(after)})
+		}
+	}
+	add := func(section, item, before, after string) {
+		if same || before != "" && after != "" {
+			always(section, item, before, after)
 		}
 	}
 	families := []string{"IPv4", "IPv6"}
@@ -34,14 +50,18 @@ func Diff(a, b *Report) []Change {
 	}
 	for _, fam := range families {
 		ha, hb := a.host(fam), b.host(fam)
-		add(fam, "address", ha.Address, hb.Address)
-		add(fam, "verdict", strings.Join(ha.verdict(), "/"), strings.Join(hb.verdict(), "/"))
+		always(fam, "address", ha.Address, hb.Address)
+		if both("region") {
+			add(fam, "verdict", strings.Join(ha.verdict(), "/"), strings.Join(hb.verdict(), "/"))
+		}
 		add(fam, "registry", ha.profile().Registered, hb.profile().Registered)
 		diffResults(add, fam+" region", ha.regionResults(), hb.regionResults())
 		diffResults(add, fam+" services", ha.services(), hb.services())
-		fa, fb := ha.profile().factorMap(), hb.profile().factorMap()
-		for _, f := range probe.Flags {
-			add(fam+" factors", flagTitles[f], fa[f], fb[f])
+		if facts {
+			fa, fb := ha.profile().factorMap(), hb.profile().factorMap()
+			for _, f := range probe.Flags {
+				add(fam+" factors", flagTitles[f], fa[f], fb[f])
+			}
 		}
 		sa, sb := ha.profile().scoreMap(), hb.profile().scoreMap()
 		for _, src := range unionKeys(sa, sb) {

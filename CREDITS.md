@@ -5,7 +5,7 @@ cii написан с нуля на Go, но идеи, наборы провер
 | Проект | Лицензия | Роль в cii |
 |---|---|---|
 | [lmc999/RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) | AGPL-3.0 | каталог региональных проверок сервисов |
-| [xykt/IPQuality](https://github.com/xykt/IPQuality) | AGPL-3.0 | репутация IP, DNSBL, проба почтового порта |
+| [xykt/IPQuality](https://github.com/xykt/IPQuality) | AGPL-3.0 (версии до 12 декабря 2026; более поздние не используются) | репутация IP, DNSBL, проба почтового порта |
 | [vernette/ipregion](https://github.com/vernette/ipregion) | MIT | мнения GeoIP-провайдеров и сервисов о регионе, формат JSON |
 | [vernette/censorcheck](https://github.com/vernette/censorcheck) | MIT | проверки DNS, DPI и Telegram |
 | [masonr/yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) | WTFPL | набор бенчмарков, iperf3-серверы |
