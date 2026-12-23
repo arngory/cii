@@ -9,6 +9,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/netip"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -39,23 +42,21 @@ func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 	if s.Port != "443" {
 		host = net.JoinHostPort(host, s.Port)
 	}
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+		if to, err := netip.ParseAddrPort(info.Conn.RemoteAddr().String()); err == nil {
+			n.allowResolver(to.Addr().Unmap().String(), s.proto(), true)
+		}
+	}})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+s.DoHPath, bytes.NewReader(query))
 	if err != nil {
-		return nil, err
+		return nil, withoutURL(err)
 	}
 	req.Header.Set("Content-Type", dohMessage)
 	req.Header.Set("Accept", dohMessage)
 	req.Header.Set("User-Agent", n.opts.UserAgent)
-	candidates := n.dnsCandidates()
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("%s has no address of the source address family", s.Label())
-	}
-	if _, err := n.allowResolver(candidates[0].String(), s.proto(), true); err != nil {
-		return nil, err
-	}
 	resp, err := n.dohHTTP().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, withoutURL(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
@@ -68,6 +69,14 @@ func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 		return nil, errors.New("DNS over HTTPS: not a DNS message")
 	}
 	return body, nil
+}
+
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }
 
 type dohConn struct {

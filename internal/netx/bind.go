@@ -39,6 +39,19 @@ func (n *Net) control() controlFunc {
 	return n.deviceCtl
 }
 
+func (n *Net) dialControl() controlFunc {
+	ctl := n.control()
+	if ctl == nil {
+		return nil
+	}
+	return func(network, address string, c syscall.RawConn) error {
+		if to, err := netip.ParseAddrPort(address); err == nil && to.Addr().Unmap().IsLoopback() {
+			return nil
+		}
+		return ctl(network, address, c)
+	}
+}
+
 func (n *Net) udpLocal() (network, addr string) {
 	network, addr = n.opts.Family.network("udp"), ":0"
 	if n.opts.Source.IsValid() {
@@ -48,12 +61,7 @@ func (n *Net) udpLocal() (network, addr string) {
 }
 
 func (n *Net) systemDial(ctx context.Context, network, address string) (net.Conn, error) {
-	d := net.Dialer{Timeout: n.opts.Timeout}
-	if host, _, err := net.SplitHostPort(address); err == nil {
-		if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
-			d.Control = n.control()
-		}
-	}
+	d := net.Dialer{Timeout: n.opts.Timeout, Control: n.dialControl()}
 	return d.DialContext(ctx, network, address)
 }
 

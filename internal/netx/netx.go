@@ -127,7 +127,7 @@ func New(opts Options, policy *Policy, led *ledger.Ledger) *Net {
 		n.system = &net.Resolver{PreferGo: true, Dial: n.systemDial}
 	}
 	n.resolver = n.system
-	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second, Control: n.control()}
+	d := &net.Dialer{Timeout: opts.Timeout, KeepAlive: 30 * time.Second, Control: n.dialControl()}
 	if opts.Source.IsValid() {
 		d.LocalAddr = &net.TCPAddr{IP: opts.Source.AsSlice()}
 	}

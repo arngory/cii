@@ -135,6 +135,16 @@ func TestBoundICMPAndSystemResolver(t *testing.T) {
 		} else {
 			conn.Close()
 		}
+		ln, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		if conn, err := other.Dial(context.Background(), "m", "tcp", ln.Addr().String()); err != nil {
+			t.Errorf("a loopback server became unreachable when bound to %s: %v", ifc.Name, err)
+		} else {
+			conn.Close()
+		}
 		break
 	}
 }

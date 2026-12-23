@@ -242,7 +242,7 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, reco
 		if deadline, ok := ctx.Deadline(); ok && i < len(candidates)-1 {
 			try, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
 		}
-		d := net.Dialer{Timeout: n.opts.Timeout, Control: n.control()}
+		d := net.Dialer{Timeout: n.opts.Timeout, Control: n.dialControl()}
 		if src.IsValid() {
 			if base == "tcp" {
 				d.LocalAddr = &net.TCPAddr{IP: src.AsSlice()}
@@ -261,6 +261,9 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string, reco
 		}
 		cancel()
 		if err != nil {
+			if !record {
+				n.ledger.Request(DNSModule, rule.Purpose, a.String(), s.proto())
+			}
 			n.ledger.Error(DNSModule, rule.Purpose, a.String(), s.proto())
 			errs = append(errs, err)
 			continue

@@ -89,7 +89,7 @@ func (n *Net) DialAddr(ctx context.Context, module, network, host string, ip net
 }
 
 func (n *Net) dial(ctx context.Context, module string, rule Rule, host, base, network, addr string) (net.Conn, error) {
-	d := net.Dialer{Timeout: n.opts.Timeout, Resolver: n.resolver, Control: n.control()}
+	d := net.Dialer{Timeout: n.opts.Timeout, Resolver: n.resolver, Control: n.dialControl()}
 	if n.opts.Source.IsValid() {
 		if base == "tcp" {
 			d.LocalAddr = &net.TCPAddr{IP: n.opts.Source.AsSlice()}
