@@ -84,7 +84,7 @@ cii censor --domains my-list.txt --protocol https
 
 ## DPI и геоблокировки
 
-Списки доменов перенесены из censorcheck без изменений: 18 «DPI» (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) и 10 «geoblock» (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). Для каждого домена делается `GET` по HTTP (без перехода) и HTTPS (с переходами внутри того же сайта) с честным User-Agent.
+Списки доменов перенесены из censorcheck (Copilot — по новому адресу `copilot.com`, на который перенаправляет `copilot.microsoft.com`): 18 «DPI» (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) и 10 «geoblock» (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). Для каждого домена делается `GET` по HTTP (без перехода) и HTTPS (с переходами внутри того же сайта) с честным User-Agent.
 
 Классификация:
 

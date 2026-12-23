@@ -119,6 +119,6 @@ Marks: `✓` yes, `✗` no, `◐` partial, `⊘` the service blocks this address
 
 ## Log and `--mask`
 
-Every run saves the frame, the detailed report and JSON to a local log: `~/.local/state/cii/logs` on Linux, `~/Library/Logs/cii` on macOS, `%LOCALAPPDATA%\cii\logs` on Windows. Mode 0600, the last 20 runs are kept, nothing is sent anywhere. `cii show`, `cii analyze`, `cii stats` and `cii diff` work from these logs.
+Every run saves the frame, the detailed report and JSON to a local log: `~/.local/state/cii/logs` on Linux, `~/Library/Logs/cii` on macOS, `%LOCALAPPDATA%\cii\logs` on Windows. Mode 0600 (on Windows the profile folder's permissions protect the file), the last 20 runs are kept, nothing is sent anywhere. `cii show`, `cii analyze`, `cii stats` and `cii diff` work from these logs.
 
 `--mask` replaces with `•••` everything that identifies the address or network: addresses and prefixes in any form, AS numbers and holders, PTR, hop addresses, CDN node names, the names of VPNs, data centres and transit networks, the hosts of your own route targets and of your own service checks. Country, city and all check results stay. `cii show --mask` also masks a past run that was taken without `--mask`.

@@ -84,7 +84,7 @@ If the HTTP checks fail while the HTTPS pair matches, the path rewrites unencryp
 
 ## DPI and geoblocking
 
-The domain lists are carried over from censorcheck unchanged: 18 "DPI" (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) and 10 "geoblock" (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). For each domain a `GET` is made over HTTP (without following redirects) and over HTTPS (following redirects within the same site) with an honest User-Agent.
+The domain lists are carried over from censorcheck (Copilot at its new address `copilot.com`, which `copilot.microsoft.com` redirects to): 18 "DPI" (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) and 10 "geoblock" (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). For each domain a `GET` is made over HTTP (without following redirects) and over HTTPS (following redirects within the same site) with an honest User-Agent.
 
 Classification:
 

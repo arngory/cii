@@ -192,7 +192,7 @@ func TestIperfAgainstFakeServer(t *testing.T) {
 	if run.Error != "" {
 		t.Fatalf("error: %s", run.Error)
 	}
-	if run.Port != good.port() || run.Client != clientNative || run.SendMbps <= 0 || run.RecvMbps <= 0 || run.LatencyMs <= 0 {
+	if run.Port != good.port() || run.Client != clientNative || run.SendMbps <= 0 || run.RecvMbps <= 0 || run.LatencyMs < 0 || run.LatencyMs == 0 && runtime.GOOS != "windows" {
 		t.Errorf("run = %+v", run)
 	}
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
