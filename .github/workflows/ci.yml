@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -40,11 +44,8 @@ jobs:
         run: |
           $if = (Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
           netsh interface ipv4 set subinterface $if mtu=1300 store=active
-          netsh interface ipv6 set subinterface $if mtu=1300 store=active
-          New-NetIPAddress -InterfaceIndex $if -IPAddress 2001:db8::2 -PrefixLength 64 -PolicyStore ActiveStore
           New-NetRoute -InterfaceIndex $if -DestinationPrefix 192.0.2.0/24 -PolicyStore ActiveStore
           New-NetNeighbor -InterfaceIndex $if -IPAddress 192.0.2.1 -LinkLayerAddress 021122334455 -State Permanent -PolicyStore ActiveStore
-          New-NetNeighbor -InterfaceIndex $if -IPAddress 2001:db8::1 -LinkLayerAddress 021122334455 -State Permanent -PolicyStore ActiveStore
           Start-Sleep -Seconds 3
           go test -count=1 -v -run TestPing ./internal/netx
         env:

@@ -246,7 +246,7 @@ func TestPingProber(t *testing.T) {
 		{1420, true, probe.Yes, `1420 bytes; larger packets get an ICMP "too big" notice, so path MTU discovery works`},
 		{1372, false, probe.Partial, "1372 bytes; larger packets vanish without an ICMP notice, so path MTU discovery cannot work (black hole)"},
 	} {
-		p := newPingProber(path(c.mtu, c.notice), false, time.Second)
+		p := newPingProber(path(c.mtu, c.notice), time.Second)
 		s, err := searchMTU(context.Background(), 1500, 576, p.round)
 		if err != nil || s.best != c.mtu {
 			t.Errorf("path %d: search = %+v, %v", c.mtu, s, err)
@@ -255,12 +255,9 @@ func TestPingProber(t *testing.T) {
 			t.Errorf("path %d: verdict = %s %q", c.mtu, status, reason)
 		}
 	}
-	if p := newPingProber(nil, true, time.Second); p.header != 48 {
-		t.Errorf("IPv6 header = %d", p.header)
-	}
 	down := newPingProber(func(int, int, time.Duration) (netx.PingResult, error) {
 		return netx.PingResult{}, errors.New("unreachable")
-	}, false, time.Second)
+	}, time.Second)
 	if _, err := down.round(context.Background(), []int{1500}); err == nil {
 		t.Error("a send failure was dropped")
 	}

@@ -142,6 +142,8 @@ func (st svgStyle) paint() string {
 
 type segment struct{ x1, y1, x2, y2 float64 }
 
+func svgCells(n int) float64 { return float64(float64(n) * svgCharWidth) }
+
 func svgPath(segs []segment) string {
 	var flat, upright []segment
 	for _, s := range segs {
@@ -195,7 +197,7 @@ func WriteSVG(w io.Writer, lines []string) error {
 	for _, l := range lines {
 		cols = max(cols, visibleLen(l))
 	}
-	width := float64(svgPad*2) + float64(cols)*svgCharWidth
+	width := float64(svgPad*2) + svgCells(cols)
 	height := svgPad*2 + len(lines)*svgLineHeight
 	var b, shapes strings.Builder
 	strokes := map[string][]segment{}
@@ -213,10 +215,10 @@ func WriteSVG(w io.Writer, lines []string) error {
 		y := svgPad + i*svgLineHeight
 		top, mid, bottom := float64(y), float64(y)+svgLineHeight/2, float64(y+svgLineHeight)
 		for _, r := range svgRuns(l) {
-			x := float64(svgPad) + float64(r.col)*svgCharWidth
+			x := float64(svgPad) + svgCells(r.col)
 			n := utf8.RuneCountInString(r.text)
 			if r.st.bg != "" {
-				fmt.Fprintf(&b, `<rect x="%.1f" y="%d" width="%.1f" height="%d" fill="%s"/>`, x, y, float64(n)*svgCharWidth, svgLineHeight, r.st.bg)
+				fmt.Fprintf(&b, `<rect x="%.1f" y="%d" width="%.1f" height="%d" fill="%s"/>`, x, y, svgCells(n), svgLineHeight, r.st.bg)
 			}
 			attrs := ""
 			if r.st.fg != "" {
@@ -230,7 +232,7 @@ func WriteSVG(w io.Writer, lines []string) error {
 			}
 			text := []rune(r.text)
 			for k, ch := range text {
-				left, cx := x+float64(k)*svgCharWidth, x+float64(k)*svgCharWidth+svgCharWidth/2
+				left, cx := x+svgCells(k), x+svgCells(k)+svgCharWidth/2
 				right := left + svgCharWidth
 				if l, rt, up, down, ok := boxGeometry(ch); ok {
 					key := r.st.stroke()
@@ -264,7 +266,7 @@ func WriteSVG(w io.Writer, lines []string) error {
 				}
 			}
 			for _, w := range words(string(text)) {
-				fmt.Fprintf(&b, `<text x="%.1f" y="%d"%s>%s</text>`, x+float64(w.col)*svgCharWidth, y+svgLineHeight-5, attrs, xmlEscape(w.text))
+				fmt.Fprintf(&b, `<text x="%.1f" y="%d"%s>%s</text>`, x+svgCells(w.col), y+svgLineHeight-5, attrs, xmlEscape(w.text))
 			}
 		}
 		b.WriteString("\n")

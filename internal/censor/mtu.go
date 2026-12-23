@@ -171,12 +171,16 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	res.Detail = host
 	wait := min(r.n.Options().Timeout, mtuWaitCeiling)
 	if netx.HasPingAPI {
+		if v6 {
+			res.Reason = "not measured over IPv6 here: the system fragments the probes itself"
+			return res
+		}
 		pinger, err := r.n.Pinger(Module, host, dst)
 		if err != nil {
 			res.Status, res.Reason = errStatus(err), describe(err)
 			return res
 		}
-		return r.searchPath(ctx, res, floor, newPingProber(pinger.Ping, v6, wait).round, false)
+		return r.searchPath(ctx, res, floor, newPingProber(pinger.Ping, wait).round, false)
 	}
 	conn, err := r.n.ListenEcho(Module, v6)
 	if err != nil {
@@ -245,19 +249,14 @@ func (r *runner) egressMTU() (int, string) {
 
 type pingProber struct {
 	ping     func(payload, ttl int, wait time.Duration) (netx.PingResult, error)
-	header   int
 	limit    time.Duration
 	rtt      time.Duration
 	answered map[int]bool
 	noticed  bool
 }
 
-func newPingProber(ping func(int, int, time.Duration) (netx.PingResult, error), v6 bool, wait time.Duration) *pingProber {
-	p := &pingProber{ping: ping, header: 28, limit: wait, answered: map[int]bool{}}
-	if v6 {
-		p.header = 48
-	}
-	return p
+func newPingProber(ping func(int, int, time.Duration) (netx.PingResult, error), wait time.Duration) *pingProber {
+	return &pingProber{ping: ping, limit: wait, answered: map[int]bool{}}
 }
 
 func (p *pingProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
@@ -272,7 +271,7 @@ func (p *pingProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
 				break
 			}
 			wg.Go(func() {
-				got, err := p.ping(size-p.header, mtuTTL, wait)
+				got, err := p.ping(size-ipv4.HeaderLen-8, mtuTTL, wait)
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {
