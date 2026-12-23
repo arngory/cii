@@ -261,16 +261,14 @@ func TestChosenResolverOverTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy := NewPolicy(append(server.Rules(), Rule{Module: "m", Pattern: "name.cii-test.example"})...)
-	saved := dnsRoots
-	defer func() { dnsRoots = saved }()
-	dnsRoots = pool
 	n := New(Options{Family: IPv4, Timeout: 2 * time.Second, DNS: server}, policy, ledger.New())
+	n.dnsRoots = pool
 	if addrs, err := n.LookupHost(context.Background(), "m", "name.cii-test.example"); err != nil || len(addrs) != 1 || addrs[0] != "192.0.2.77" {
 		t.Fatalf("lookup over TLS = %v, %v", addrs, err)
 	}
-	dnsRoots = x509.NewCertPool()
 	led := ledger.New()
 	n = New(Options{Family: IPv4, Timeout: time.Second, DNS: server}, policy, led)
+	n.dnsRoots = x509.NewCertPool()
 	if _, err := n.LookupHost(context.Background(), "m", "name.cii-test.example"); err == nil {
 		t.Error("an untrusted resolver certificate was accepted")
 	}
@@ -354,13 +352,11 @@ func TestResolverFailsOverWithinOneAttempt(t *testing.T) {
 		}
 	}()
 	go serveDNSStream(t, good, netip.MustParseAddr("192.0.2.77"), make(chan string, 16))
-	saved := dnsRoots
-	defer func() { dnsRoots = saved }()
-	dnsRoots = pool
 	server := &DNSServer{Name: "pair", Port: port, TLSName: "dns.cii-test.example",
 		Addrs: []netip.Addr{netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.1")}}
 	led := ledger.New()
 	n := New(Options{Family: IPv4, Timeout: 10 * time.Second, DNS: server}, NewPolicy(server.Rules()...), led)
+	n.dnsRoots = pool
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -418,14 +414,12 @@ func TestDoHFailoverIsRecordedAndHidesThePath(t *testing.T) {
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 	srv.StartTLS()
 	defer srv.Close()
-	saved := dnsRoots
-	defer func() { dnsRoots = saved }()
-	dnsRoots = pool
 	server := &DNSServer{Name: "test", Addrs: []netip.Addr{netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.1")},
 		Port: strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port), TLSName: "dns.cii-test.example", DoHPath: "/secret-account"}
 	led := ledger.New()
 	policy := NewPolicy(append(server.Rules(), Rule{Module: "m", Pattern: "name.cii-test.example"})...)
 	n := New(Options{Family: IPv4, Timeout: 2 * time.Second, DNS: server}, policy, led)
+	n.dnsRoots = pool
 	if _, err := n.LookupHost(context.Background(), "m", "name.cii-test.example"); err != nil {
 		t.Fatal(err)
 	}
@@ -441,6 +435,7 @@ func TestDoHFailoverIsRecordedAndHidesThePath(t *testing.T) {
 	}
 	server.Addrs = server.Addrs[:1]
 	n = New(Options{Family: IPv4, Timeout: time.Second, DNS: server}, policy, ledger.New())
+	n.dnsRoots = pool
 	if _, err := n.LookupHost(context.Background(), "m", "name.cii-test.example"); err == nil || strings.Contains(err.Error(), "secret-account") {
 		t.Errorf("the DoH path leaked or the lookup passed: %v", err)
 	}
@@ -464,13 +459,11 @@ func TestDoHLeavesAStalledServerInTime(t *testing.T) {
 		t.Skipf("127.0.0.2 is not usable here: %v", err)
 	}
 	defer dead.Close()
-	saved := dnsRoots
-	defer func() { dnsRoots = saved }()
-	dnsRoots = pool
 	server := &DNSServer{Name: "pair", Port: port, TLSName: "dns.cii-test.example", DoHPath: "/dns-query",
 		Addrs: []netip.Addr{netip.MustParseAddr("127.0.0.2"), netip.MustParseAddr("127.0.0.1")}}
 	led := ledger.New()
 	n := New(Options{Family: IPv4, Timeout: 10 * time.Second, DNS: server}, NewPolicy(server.Rules()...), led)
+	n.dnsRoots = pool
 	query, err := (&dnsmessage.Message{Header: dnsmessage.Header{ID: 1, RecursionDesired: true}, Questions: []dnsmessage.Question{{
 		Name: dnsmessage.MustNewName("name.cii-test.example."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}}}).Pack()
 	if err != nil {
@@ -530,12 +523,10 @@ func TestChosenResolverOverHTTPS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved := dnsRoots
-	defer func() { dnsRoots = saved }()
-	dnsRoots = pool
 	led := ledger.New()
 	policy := NewPolicy(append(server.Rules(), Rule{Module: "m", Pattern: "name.cii-test.example"}, Rule{Module: "m", Pattern: "other.cii-test.example"})...)
 	n := New(Options{Family: IPv4, Timeout: 2 * time.Second, DNS: server}, policy, led)
+	n.dnsRoots = pool
 	for _, name := range []string{"name.cii-test.example", "other.cii-test.example"} {
 		if addrs, err := n.LookupHost(context.Background(), "m", name); err != nil || len(addrs) != 1 || addrs[0] != "192.0.2.77" {
 			t.Fatalf("lookup of %s over HTTPS = %v, %v", name, addrs, err)

@@ -2,6 +2,7 @@ package netx
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -73,6 +74,7 @@ type Net struct {
 	resolver   *net.Resolver
 	system     *net.Resolver
 	dnsLast    atomic.Value
+	dnsRoots   *x509.CertPool
 	dohOnce    sync.Once
 	doh        *http.Client
 	device     string

@@ -3,7 +3,6 @@ package netx
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -18,8 +17,6 @@ const (
 	DNSModule  = "dns"
 	DNSPurpose = "dns: name lookups via "
 )
-
-var dnsRoots *x509.CertPool
 
 type DNSServer struct {
 	Name    string
@@ -252,7 +249,7 @@ func (n *Net) resolverConn(ctx context.Context, base string, alpn []string) (net
 		}
 		c, err := d.DialContext(try, base, net.JoinHostPort(a.String(), s.Port))
 		if err == nil && s.TLSName != "" {
-			tc := tls.Client(c, &tls.Config{ServerName: s.TLSName, MinVersion: tls.VersionTLS12, RootCAs: dnsRoots, NextProtos: alpn})
+			tc := tls.Client(c, &tls.Config{ServerName: s.TLSName, MinVersion: tls.VersionTLS12, RootCAs: n.dnsRoots, NextProtos: alpn})
 			if err = tc.HandshakeContext(try); err != nil {
 				c.Close()
 			} else {
