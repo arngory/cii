@@ -137,7 +137,11 @@ func runIperf(ctx context.Context, env Env, rep *Report, opts Options, progress 
 		if err != nil {
 			rep.Notes = append(rep.Notes, "iperf3: "+err.Error())
 		} else {
-			external = path
+			if problem := bindDevProblem(ctx, path, env.Net.BoundDevice()); problem != "" {
+				rep.Notes = append(rep.Notes, "system iperf3: skipped, "+problem)
+			} else {
+				external = path
+			}
 		}
 	}
 	var out []IperfRun

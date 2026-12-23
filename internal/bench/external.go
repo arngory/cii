@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/arngory/cii/internal/netx"
@@ -91,11 +90,7 @@ func iperf3Once(ctx context.Context, env Env, path string, s IperfServer, addr s
 func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur time.Duration, reverse bool) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, dur+20*time.Second)
 	defer cancel()
-	dev := env.Net.BoundDevice()
-	if dev != "" && !supportsBindDev(ctx, path) {
-		dev = ""
-	}
-	args := iperf3Args(env.Net.Options(), dev, host, port, dur, reverse)
+	args := iperf3Args(env.Net.Options(), env.Net.BoundDevice(), host, port, dur, reverse)
 	out, err := exec.CommandContext(ctx, path, args...).Output()
 	var res iperf3Output
 	if jerr := json.Unmarshal(out, &res); jerr != nil {
@@ -117,18 +112,21 @@ func iperf3Exec(ctx context.Context, env Env, path, host string, port int, dur t
 	return bps / 1e6, nil
 }
 
-var bindDevSupport sync.Map
-
-func supportsBindDev(ctx context.Context, path string) bool {
-	if v, ok := bindDevSupport.Load(path); ok {
-		return v.(bool)
+func bindDevProblem(ctx context.Context, path, dev string) string {
+	if dev == "" {
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(ctx, path, "--help").CombinedOutput()
-	ok := bytes.Contains(out, []byte("--bind-dev"))
-	bindDevSupport.Store(path, ok)
-	return ok
+	out, err := exec.CommandContext(ctx, path, "--help").CombinedOutput()
+	var ee *exec.ExitError
+	switch {
+	case bytes.Contains(out, []byte("--bind-dev")):
+		return ""
+	case ctx.Err() != nil, err != nil && !errors.As(err, &ee):
+		return "could not tell whether it can bind to " + dev
+	}
+	return "this version cannot bind to " + dev + " (no --bind-dev)"
 }
 
 func iperf3Args(o netx.Options, dev, host string, port int, dur time.Duration, reverse bool) []string {

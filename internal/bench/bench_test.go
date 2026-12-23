@@ -548,8 +548,21 @@ func TestSystemIperf3Arguments(t *testing.T) {
 		with, without := filepath.Join(dir, "iperf3-new"), filepath.Join(dir, "iperf3-old")
 		os.WriteFile(with, []byte("#!/bin/sh\necho '  --bind-dev <dev>   bind to the network interface with SO_BINDTODEVICE'\n"), 0o755)
 		os.WriteFile(without, []byte("#!/bin/sh\necho 'Usage: iperf3 [-s|-c host] [options]'\n"), 0o755)
-		if !supportsBindDev(context.Background(), with) || supportsBindDev(context.Background(), without) {
-			t.Error("--bind-dev support was not read from the help text")
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		for _, c := range []struct {
+			ctx             context.Context
+			path, dev, want string
+		}{
+			{context.Background(), with, "wg0", ""},
+			{context.Background(), without, "", ""},
+			{context.Background(), without, "wg0", "this version cannot bind to wg0 (no --bind-dev)"},
+			{context.Background(), filepath.Join(dir, "missing"), "wg0", "could not tell whether it can bind to wg0"},
+			{ctx, with, "wg0", "could not tell whether it can bind to wg0"},
+		} {
+			if got := bindDevProblem(c.ctx, c.path, c.dev); got != c.want {
+				t.Errorf("%s to %q: %q, want %q", filepath.Base(c.path), c.dev, got, c.want)
+			}
 		}
 	}
 
