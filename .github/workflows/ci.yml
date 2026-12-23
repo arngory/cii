@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Shells for the completion tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish
       - run: make check
       - name: Known vulnerabilities in the modules and the standard library
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

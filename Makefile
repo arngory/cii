@@ -21,7 +21,7 @@ vet:
 	go vet ./...
 
 fmt-check:
-	@test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
+	@out=$$("$$(go env GOROOT)/bin/gofmt" -l .) && test -z "$$out" || { echo "$$out"; exit 1; }
 
 check: fmt-check vet test
 
