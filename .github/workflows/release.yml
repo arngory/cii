@@ -70,7 +70,7 @@ jobs:
 
       - name: Attest the SBOM for the binaries
         continue-on-error: true
-        uses: actions/attest-sbom@v4
+        uses: actions/attest@v4
         with:
           subject-path: "dist/cii-*"
           sbom-path: dist/cii.cdx.json

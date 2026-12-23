@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -14,6 +16,7 @@ func TestSBOMDoc(t *testing.T) {
 	var doc struct {
 		Format      string `json:"bomFormat"`
 		SpecVersion string `json:"specVersion"`
+		Serial      string `json:"serialNumber"`
 		Version     int    `json:"version"`
 		Metadata    struct {
 			Component struct{ Type, Name, Version, PURL string }
@@ -32,6 +35,12 @@ func TestSBOMDoc(t *testing.T) {
 	}
 	if doc.Format != "CycloneDX" || doc.SpecVersion != "1.5" || doc.Version != 1 {
 		t.Errorf("header = %+v", doc)
+	}
+	if !regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(doc.Serial) {
+		t.Errorf("serial number = %q", doc.Serial)
+	}
+	if other, _ := sbomDoc("v1.2.4", "go1.26.0", nil); bytes.Contains(other, []byte(doc.Serial)) {
+		t.Error("two releases share a serial number")
 	}
 	if c := doc.Metadata.Component; c.Type != "application" || c.Name != "cii" || c.Version != "1.2.3" || c.PURL != "pkg:golang/github.com/arngory/cii@v1.2.3" {
 		t.Errorf("main component = %+v", c)
