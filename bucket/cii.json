@@ -1,16 +1,16 @@
 {
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Complete information about the current IP address",
   "homepage": "https://github.com/arngory/cii",
   "license": "AGPL-3.0-only",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/arngory/cii/releases/download/v0.4.1/cii-windows-amd64.exe#/cii.exe",
-      "hash": "dbdae36faba4424d51415d9c63b122c66a0da3b732168a9c1566b2308280a3af"
+      "url": "https://github.com/arngory/cii/releases/download/v0.5.0/cii-windows-amd64.exe#/cii.exe",
+      "hash": "2c5f9f9ae2f68a9bb7b9cfe5bbe8dfcb1c11ada77d8578c0618d4835b77cb05e"
     },
     "arm64": {
-      "url": "https://github.com/arngory/cii/releases/download/v0.4.1/cii-windows-arm64.exe#/cii.exe",
-      "hash": "96b9410a1b2f3991a34fff6e21c4797ddcf8e85ee52c3ac887ab327e4169a4bc"
+      "url": "https://github.com/arngory/cii/releases/download/v0.5.0/cii-windows-arm64.exe#/cii.exe",
+      "hash": "90ba03b72be21d68a1f84c968171f1cc0da2c9206df2742803b5c7e1a4a77a75"
     }
   },
   "bin": "cii.exe"

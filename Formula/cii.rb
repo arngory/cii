@@ -1,28 +1,28 @@
 class Cii < Formula
   desc "Complete information about the current IP address"
   homepage "https://github.com/arngory/cii"
-  version "0.4.1"
+  version "0.5.0"
   license "AGPL-3.0-only"
 
   on_macos do
     on_arm do
-      url "https://github.com/arngory/cii/releases/download/v0.4.1/cii-darwin-arm64"
-      sha256 "02220e69926b0a7354edf229d5effcb3365fed7ad15efa5bce9ad5eb8aa9a56b"
+      url "https://github.com/arngory/cii/releases/download/v0.5.0/cii-darwin-arm64"
+      sha256 "9858e9d8e879fe4ce2be4f7cc7e966219180728449491a6485d571a6ff230f15"
     end
     on_intel do
-      url "https://github.com/arngory/cii/releases/download/v0.4.1/cii-darwin-amd64"
-      sha256 "883eb2d996796e1219c040f5b51704a6bab4c9281a8455f64b54e8487aacc2ae"
+      url "https://github.com/arngory/cii/releases/download/v0.5.0/cii-darwin-amd64"
+      sha256 "aa3e8284add981aa81d4c041d7afd35feb975168c5d9d1974cb6fa7df6e4d36e"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/arngory/cii/releases/download/v0.4.1/cii-linux-arm64"
-      sha256 "8744e0d806ceaadc57809217ad72aa979d16ce19997a6be7c5522d102a052e90"
+      url "https://github.com/arngory/cii/releases/download/v0.5.0/cii-linux-arm64"
+      sha256 "c070c1618405f1ab4941910a90d9a3782cdcf50cbf232db3a716698bb18508b5"
     end
     on_intel do
-      url "https://github.com/arngory/cii/releases/download/v0.4.1/cii-linux-amd64"
-      sha256 "2843778e6d6ed311431761ace861366c1fb0b247fd5b4cafb2726d21d51da22f"
+      url "https://github.com/arngory/cii/releases/download/v0.5.0/cii-linux-amd64"
+      sha256 "9138a9cdaffbbb175bd5fb6c668c17c02d7eb5da95635b298aa8b2adffa0abdd"
     end
   end
 
