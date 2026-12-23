@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 )
@@ -31,6 +33,7 @@ type bomDependency struct {
 type bom struct {
 	Format      string `json:"bomFormat"`
 	SpecVersion string `json:"specVersion"`
+	Serial      string `json:"serialNumber"`
 	Version     int    `json:"version"`
 	Metadata    struct {
 		Component bomComponent `json:"component"`
@@ -63,8 +66,20 @@ func sbomDoc(version, goVersion string, mods []module) ([]byte, error) {
 		deps.DependsOn = append(deps.DependsOn, c.Ref)
 	}
 	doc.Dependencies = []bomDependency{deps}
+	content, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	doc.Serial = serialNumber(content)
 	out, err := json.MarshalIndent(doc, "", "  ")
 	return append(out, '\n'), err
+}
+
+func serialNumber(content []byte) string {
+	id := sha256.Sum256(content)
+	id[6] = id[6]&0x0f | 0x80
+	id[8] = id[8]&0x3f | 0x80
+	return fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:16])
 }
 
 func sbom(version, out string) error {
