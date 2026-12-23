@@ -34,6 +34,10 @@ route:
 
 dns: system
 
+checks:
+  only: []
+  skip: [mail]
+
 services:
   - name: Shop
     url: https://shop.example.org/
@@ -68,6 +72,10 @@ Only **your own** keys. The environment variables `CII_IPINFO_TOKEN`, `CII_MAXMI
 | `proxycheck_key` | lifts the daily limit on anonymous requests to proxycheck.io |
 | `ipapi_is_key`, `abuseipdb_key`, `ipqs_key`, `ipdata_key` | enable the corresponding reputation checks (see [RISK_CHECKS.md](RISK_CHECKS.md)) |
 | `gemini_api_key` | enables the Gemini API region check (see [SERVICE_CHECKS.md](SERVICE_CHECKS.md)) |
+
+## `checks`
+
+Which groups of checks `cii` and `cii watch` run by default. `only` means just these, `skip` means all but these; `cii groups` prints the names. The flags `--only` and `--quick` replace the whole section, `--skip` adds to it. With `--offline`, groups from the config that need the network are silently left out. The groups are described in [USAGE.md](USAGE.md#groups-of-checks).
 
 ## `data.sources`
 

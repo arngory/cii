@@ -128,7 +128,7 @@ func TestParseChoice(t *testing.T) {
 	if _, err := parseChoice("0"); !errors.Is(err, errMenuExit) {
 		t.Errorf("0 = %v", err)
 	}
-	for _, bad := range []string{"11", "99", "m", "2x", "1 2", "-1", "123"} {
+	for _, bad := range []string{"12", "99", "m", "2x", "1 2", "-1", "123"} {
 		if got, err := parseChoice(bad); err == nil {
 			t.Errorf("parseChoice(%q) = %v, want error", bad, got)
 		}

@@ -79,12 +79,14 @@ t cii data ""
 t cii completion ""
 t cii watch --ev
 t cii show --sv
+t cii --only censor-d
+t cii watch --skip mail,dn
 `
 	out, err := exec.Command(bash, "-c", script).CombinedOutput()
 	if err != nil {
 		t.Fatalf("bash: %v\n%s", err, out)
 	}
-	want := "route\n--tcp\n--mask\nupdate status sources\nbash zsh fish\n--every\n--svg\n"
+	want := "route\n--tcp\n--mask\nupdate status sources\nbash zsh fish\n--every\n--svg\ncensor-dns censor-dpi\nmail,dnsbl\n"
 	if string(out) != want {
 		t.Errorf("completions:\n%s\nwant:\n%s", out, want)
 	}

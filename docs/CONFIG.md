@@ -34,6 +34,10 @@ route:
 
 dns: system
 
+checks:
+  only: []
+  skip: [mail]
+
 services:
   - name: Shop
     url: https://shop.example.org/
@@ -68,6 +72,10 @@ services:
 | `proxycheck_key` | снимает дневной лимит анонимных запросов к proxycheck.io |
 | `ipapi_is_key`, `abuseipdb_key`, `ipqs_key`, `ipdata_key` | включают соответствующие проверки репутации (см. [RISK_CHECKS.md](RISK_CHECKS.md)) |
 | `gemini_api_key` | включает проверку региона Gemini API (см. [SERVICE_CHECKS.md](SERVICE_CHECKS.md)) |
+
+## `checks`
+
+Какие группы проверок входят в запуск `cii` и `cii watch` по умолчанию. `only` — только эти, `skip` — кроме этих; имена печатает `cii groups`. Флаги `--only` и `--quick` заменяют весь раздел, `--skip` добавляется к нему. Группы, которым нужна сеть, при `--offline` из конфига молча пропускаются. Описание групп — в [USAGE.md](USAGE.md#группы-проверок).
 
 ## `data.sources`
 

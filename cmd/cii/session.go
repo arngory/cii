@@ -41,6 +41,7 @@ type session struct {
 	bench     *bench.Report
 	benchStep string
 	route     *route.Report
+	groups    []string
 }
 
 func (s *session) step() string {
@@ -92,6 +93,7 @@ func (s *session) report() *report.Report {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rep := report.New(s.mode)
+	rep.Groups = s.groups
 	if s.dbs != nil {
 		rep.SetData(s.dbs)
 	}

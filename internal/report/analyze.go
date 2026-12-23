@@ -106,9 +106,10 @@ var analysisRU = map[string]string{
 	"No hop data for routes":       "Нет данных о хопах маршрутов",
 	"No local databases":           "Нет локальных баз",
 	"Run `cii data update` for country and ASN without asking services.": "Выполните `cii data update`: страна и ASN будут определяться без обращений к сервисам.",
-	"%d checks gave no answer": "%d проверок не дали ответа",
+	"%d checks gave no answer":                                          "%d проверок не дали ответа",
+	"Not checked in this run: %s":                                       "В этом запуске не проверялось: %s",
 	"See them with --debug; `cii stats` shows which ones never answer.": "Они видны с --debug; `cii stats` покажет, какие не отвечают никогда.",
-	"Nothing unusual found": "Ничего необычного не найдено",
+	"Nothing unusual found":                                             "Ничего необычного не найдено",
 }
 
 type analysis struct {
@@ -156,6 +157,19 @@ func riskGroup(g probe.Group) bool {
 	return g == risk.Reputation || g == risk.DNSBL || g == risk.Mail || g == risk.Network
 }
 
+func missingGroups(r *Report) []string {
+	if r.Groups == nil || r.Mode != "online" || len(r.Exits) > 0 {
+		return nil
+	}
+	var out []string
+	for _, g := range []string{"region", "streaming", "ai", "web", "catalogs", "reputation", "dnsbl", "mail", "network", "censor-dns", "censor-telegram", "censor-portal", "censor-transport"} {
+		if !slices.Contains(r.Groups, g) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 func Analyze(r *Report, lang string) []Finding {
 	a := &analysis{lang: lang}
 	fams := r.families()
@@ -197,6 +211,9 @@ func Analyze(r *Report, lang string) []Finding {
 	}
 	if unanswered > 0 {
 		a.add(Info, a.t("%d checks gave no answer", unanswered), a.t("See them with --debug; `cii stats` shows which ones never answer."))
+	}
+	if skipped := missingGroups(r); len(skipped) > 0 {
+		a.add(Info, a.t("Not checked in this run: %s", strings.Join(skipped, ", ")), "")
 	}
 	order := map[string]int{Alert: 0, Warn: 1, Info: 2}
 	slices.SortStableFunc(a.out, func(x, y Finding) int { return cmp.Compare(order[x.Level], order[y.Level]) })

@@ -67,3 +67,27 @@ func TestDiffAndDetailedExits(t *testing.T) {
 		t.Errorf("detailed report misses the exit:\n%s", out.String())
 	}
 }
+
+func TestDiffOfDifferentGroups(t *testing.T) {
+	full, part := Demo("online"), Demo("online")
+	full.Groups = []string{"ip", "region", "streaming", "ai", "censor-dns"}
+	part.Groups = []string{"ip", "streaming"}
+	part.IPv4.Region, part.Censor, part.Bench = nil, nil, nil
+	part.IPv4.SetServices([]probe.Result{{Group: "streaming", Service: "Netflix", Status: probe.No}})
+	got := Diff(full, part)
+	if len(got) != 1 || !strings.Contains(got[0].Item, "Netflix") {
+		t.Errorf("a check that was not run is reported as a change: %+v", got)
+	}
+	part.Groups = full.Groups
+	if len(Diff(full, part)) < 5 {
+		t.Error("equal groups must be compared in full")
+	}
+	part.Groups = []string{"ip", "streaming"}
+	var found bool
+	for _, f := range Analyze(part, "en") {
+		found = found || strings.HasPrefix(f.Title, "Not checked in this run: region") && !strings.Contains(f.Title, "streaming")
+	}
+	if !found {
+		t.Error("the analysis does not say what was not checked")
+	}
+}

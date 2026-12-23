@@ -33,6 +33,7 @@ var commands = []command{
 	{name: "stats", help: "which checks did not always answer", probe: []string{"stats"}},
 	{name: "compare", help: "reports from different machines side by side", probe: []string{"compare"}},
 	{name: "watch", help: "repeat the check and print what changed", probe: []string{"watch"}},
+	{name: "groups", help: "list the groups of checks for --only and --skip", probe: []string{"groups"}},
 	{name: "completion", help: "print a shell completion script", sub: shells},
 	{name: "man", help: "print the manual page"},
 	{name: "version", help: "print the version"},
@@ -126,6 +127,14 @@ func bashCompletion() string {
 		esac
 	done
 	COMPREPLY=()
+	case "${COMP_WORDS[COMP_CWORD-1]}" in
+	--only | --skip)
+		local before=""
+		[[ $cur == *,* ]] && before="${cur%,*},"
+		COMPREPLY=($(compgen -P "$before" -W "` + strings.Join(groupNames(), " ") + `" -- "${cur##*,}"))
+		return
+		;;
+	esac
 	case "$cur" in
 	-*)
 		case "$cmd" in
@@ -179,7 +188,9 @@ func zshCompletion() string {
 		}
 	}
 	b.WriteString(`	esac
-	if [[ ${words[CURRENT]} == -* ]]; then
+	if [[ ${words[CURRENT-1]} == --(only|skip) ]]; then
+		_values -s , 'group' ` + strings.Join(groupNames(), " ") + `
+	elif [[ ${words[CURRENT]} == -* ]]; then
 		_describe -o 'flag' flags
 	elif [[ -z $cmd ]]; then
 		_describe 'command' commands
@@ -214,7 +225,11 @@ func fishCompletion() string {
 			if len(f.name) == 1 {
 				kind = "-s"
 			}
-			fmt.Fprintf(&b, "complete -c cii -n %s %s %s -d %s\n", fishQuote(cond), kind, f.name, fishQuote(f.usage))
+			values := ""
+			if f.name == "only" || f.name == "skip" {
+				values = " -x -a " + fishQuote(strings.Join(groupNames(), " "))
+			}
+			fmt.Fprintf(&b, "complete -c cii -n %s %s %s%s -d %s\n", fishQuote(cond), kind, f.name, values, fishQuote(f.usage))
 		}
 	}
 	flags(commands[0], "not __fish_seen_subcommand_from "+names+"; or __fish_seen_subcommand_from ip")
@@ -254,6 +269,8 @@ func manPage() string {
 				title = "Commands"
 			}
 			fmt.Fprintf(&b, ".SH %s\n", roff(strings.ToUpper(title)))
+		case strings.TrimSpace(line) != "":
+			fmt.Fprintln(&b, roff(strings.TrimSpace(line)))
 		}
 	}
 	var shared []string
