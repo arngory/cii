@@ -12,6 +12,7 @@ import (
 	"net/http/httptrace"
 	"net/netip"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -60,12 +61,16 @@ func (n *Net) dohHTTP() *http.Client {
 	return n.doh
 }
 
+func (s *DNSServer) dohURL() string {
+	host := net.JoinHostPort(s.TLSName, s.Port)
+	if s.Port == "443" {
+		host = strings.TrimSuffix(host, ":443")
+	}
+	return "https://" + host + s.DoHPath
+}
+
 func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 	s := n.opts.DNS
-	host := s.TLSName
-	if s.Port != "443" {
-		host = net.JoinHostPort(host, s.Port)
-	}
 	q := &dohQuery{recorded: map[string]bool{}}
 	q.deadline, _ = ctx.Deadline()
 	ctx = context.WithValue(ctx, dohKey{}, q)
@@ -74,7 +79,7 @@ func (n *Net) dohExchange(ctx context.Context, query []byte) ([]byte, error) {
 			n.allowResolver(ctx, to.Addr().Unmap().String(), s.proto())
 		}
 	}})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+s.DoHPath, bytes.NewReader(query))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.dohURL(), bytes.NewReader(query))
 	if err != nil {
 		return nil, withoutURL(err)
 	}

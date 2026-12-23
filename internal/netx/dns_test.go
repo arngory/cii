@@ -569,3 +569,22 @@ func TestChosenResolverOverHTTPS(t *testing.T) {
 		t.Errorf("a redirect from the DoH server was followed: %v", err)
 	}
 }
+
+func TestDoHURL(t *testing.T) {
+	for spec, want := range map[string]string{
+		"https://quad9":                              "https://dns.quad9.net/dns-query",
+		"https://[2001:db8::53]#2001:db8::53":        "https://[2001:db8::53]/dns-query",
+		"https://[2001:db8::53]:8443/q#2001:db8::53": "https://[2001:db8::53]:8443/q",
+		"https://192.0.2.53#dns.example":             "https://dns.example/dns-query",
+	} {
+		s, err := ParseDNS(spec)
+		if err != nil {
+			t.Errorf("%s: %v", spec, err)
+			continue
+		}
+		req, err := http.NewRequest(http.MethodPost, s.dohURL(), nil)
+		if err != nil || req.URL.String() != want {
+			t.Errorf("%s: %s, %v; want %s", spec, s.dohURL(), err, want)
+		}
+	}
+}
