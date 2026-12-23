@@ -373,6 +373,7 @@ func TestCloudflareAgainstFakeServer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/cdn-cgi/trace":
+			time.Sleep(20 * time.Millisecond)
 			fmt.Fprint(w, "fl=1\nip=1.2.3.4\ncolo=FRA\n")
 		case r.URL.Path == "/__down":
 			n, _ := strconv.ParseInt(r.URL.Query().Get("bytes"), 10, 64)

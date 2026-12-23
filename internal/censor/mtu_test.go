@@ -191,7 +191,7 @@ func TestEchoProberParsesReplies(t *testing.T) {
 
 func TestPathMTUOverLoopback(t *testing.T) {
 	noProxyEnv(t)
-	if !netx.CanDontFragment() {
+	if !netx.CanDontFragment() && !netx.HasPingAPI {
 		t.Skip("no sending without fragmentation here")
 	}
 	saved := mtuTargets
@@ -199,14 +199,16 @@ func TestPathMTUOverLoopback(t *testing.T) {
 	mtuTargets = map[netx.Family]string{netx.IPv4: "127.0.0.1", netx.IPv6: "::1"}
 	led := ledger.New()
 	n := netx.New(netx.Options{Family: netx.IPv4, Timeout: time.Second, Source: netip.MustParseAddr("127.0.0.1")}, netx.NewPolicy(Rules(Options{Modes: []string{"transport"}})...), led)
-	probeConn, err := n.ListenEcho(Module, false)
-	if errors.Is(err, os.ErrPermission) {
-		t.Skip("neither raw ICMP nor ping sockets are allowed here")
+	if !netx.HasPingAPI {
+		probeConn, err := n.ListenEcho(Module, false)
+		if errors.Is(err, os.ErrPermission) {
+			t.Skip("neither raw ICMP nor ping sockets are allowed here")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		probeConn.Close()
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	probeConn.Close()
 	res := newRunner(n, Options{}).pathMTU(context.Background())
 	if res.Status != probe.Yes || res.Reason != "1500 bytes: full-size packets get through" || res.Detail != "127.0.0.1" || res.Service != "Path MTU" {
 		t.Errorf("loopback path = %+v", res)
@@ -221,5 +223,45 @@ func TestPathMTUOverLoopback(t *testing.T) {
 	closed := netx.New(netx.Options{Family: netx.IPv4, Timeout: time.Second}, netx.NewPolicy(), ledger.New())
 	if res := newRunner(closed, Options{}).pathMTU(context.Background()); res.Status != probe.Failed || !strings.Contains(res.Reason, "blocked by policy") {
 		t.Errorf("undeclared target = %+v", res)
+	}
+}
+
+func TestPingProber(t *testing.T) {
+	path := func(mtu int, notice bool) func(int, int, time.Duration) (netx.PingResult, error) {
+		return func(payload, ttl int, wait time.Duration) (netx.PingResult, error) {
+			if ttl != mtuTTL || wait <= 0 {
+				t.Errorf("ttl %d, wait %v", ttl, wait)
+			}
+			fits := payload+28 <= mtu
+			return netx.PingResult{Answered: fits, TooBig: !fits && notice, RTT: 20 * time.Millisecond}, nil
+		}
+	}
+	for _, c := range []struct {
+		mtu    int
+		notice bool
+		status probe.Status
+		reason string
+	}{
+		{1500, false, probe.Yes, "1500 bytes: full-size packets get through"},
+		{1420, true, probe.Yes, `1420 bytes; larger packets get an ICMP "too big" notice, so path MTU discovery works`},
+		{1372, false, probe.Partial, "1372 bytes; larger packets vanish without an ICMP notice, so path MTU discovery cannot work (black hole)"},
+	} {
+		p := newPingProber(path(c.mtu, c.notice), false, time.Second)
+		s, err := searchMTU(context.Background(), 1500, 576, p.round)
+		if err != nil || s.best != c.mtu {
+			t.Errorf("path %d: search = %+v, %v", c.mtu, s, err)
+		}
+		if status, reason := mtuVerdict(s, 1500, "eth0", false); status != c.status || reason != c.reason {
+			t.Errorf("path %d: verdict = %s %q", c.mtu, status, reason)
+		}
+	}
+	if p := newPingProber(nil, true, time.Second); p.header != 48 {
+		t.Errorf("IPv6 header = %d", p.header)
+	}
+	down := newPingProber(func(int, int, time.Duration) (netx.PingResult, error) {
+		return netx.PingResult{}, errors.New("unreachable")
+	}, false, time.Second)
+	if _, err := down.round(context.Background(), []int{1500}); err == nil {
+		t.Error("a send failure was dropped")
 	}
 }

@@ -157,7 +157,7 @@ func mtuVerdict(s mtuSearch, top int, iface string, datagram bool) (probe.Status
 
 func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	res := probe.Result{Group: Transport, Service: "Path MTU", Status: probe.Unknown}
-	if !netx.CanDontFragment() {
+	if !netx.CanDontFragment() && !netx.HasPingAPI {
 		res.Reason = "not supported on this system"
 		return res
 	}
@@ -169,6 +169,15 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	}
 	dst := netip.MustParseAddr(host)
 	res.Detail = host
+	wait := min(r.n.Options().Timeout, mtuWaitCeiling)
+	if netx.HasPingAPI {
+		pinger, err := r.n.Pinger(Module, host, dst)
+		if err != nil {
+			res.Status, res.Reason = errStatus(err), describe(err)
+			return res
+		}
+		return r.searchPath(ctx, res, floor, newPingProber(pinger.Ping, v6, wait).round, false)
+	}
 	conn, err := r.n.ListenEcho(Module, v6)
 	if err != nil {
 		res.Reason = describe(err)
@@ -177,7 +186,7 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 		}
 		return res
 	}
-	p := newEchoProber(conn, dst, v6, min(r.n.Options().Timeout, mtuWaitCeiling))
+	p := newEchoProber(conn, dst, v6, wait)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -195,8 +204,12 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 		res.Reason = describe(err)
 		return res
 	}
+	return r.searchPath(ctx, res, floor, p.round, p.datagram)
+}
+
+func (r *runner) searchPath(ctx context.Context, res probe.Result, floor int, round func(context.Context, []int) (mtuRound, error), datagram bool) probe.Result {
 	top, iface := r.egressMTU()
-	s, err := searchMTU(ctx, top, min(floor, top), p.round)
+	s, err := searchMTU(ctx, top, min(floor, top), round)
 	switch {
 	case err != nil:
 		res.Reason = "send: " + describe(err)
@@ -205,7 +218,7 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	case s.best == 0:
 		res.Reason = "no echo reply: ICMP echo is filtered on the way"
 	default:
-		res.Status, res.Reason = mtuVerdict(s, top, iface, p.datagram)
+		res.Status, res.Reason = mtuVerdict(s, top, iface, datagram)
 	}
 	return res
 }
@@ -228,6 +241,68 @@ func (r *runner) egressMTU() (int, string) {
 		return mtuFull, ""
 	}
 	return min(ifc.MTU, mtuFull), ifc.Name
+}
+
+type pingProber struct {
+	ping     func(payload, ttl int, wait time.Duration) (netx.PingResult, error)
+	header   int
+	limit    time.Duration
+	rtt      time.Duration
+	answered map[int]bool
+	noticed  bool
+}
+
+func newPingProber(ping func(int, int, time.Duration) (netx.PingResult, error), v6 bool, wait time.Duration) *pingProber {
+	p := &pingProber{ping: ping, header: 28, limit: wait, answered: map[int]bool{}}
+	if v6 {
+		p.header = 48
+	}
+	return p
+}
+
+func (p *pingProber) round(ctx context.Context, sizes []int) (mtuRound, error) {
+	wait := mtuPatience(p.rtt, p.limit)
+	sent := map[int]bool{}
+	var sendErr error
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for range mtuCopies {
+		for _, size := range sizes {
+			if ctx.Err() != nil {
+				break
+			}
+			wg.Go(func() {
+				got, err := p.ping(size-p.header, mtuTTL, wait)
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil {
+					if sendErr == nil {
+						sendErr = err
+					}
+					return
+				}
+				sent[size] = true
+				p.noticed = p.noticed || got.TooBig
+				if got.Answered {
+					p.answered[size] = true
+					p.rtt = max(p.rtt, got.RTT)
+				}
+			})
+			time.Sleep(mtuGap)
+		}
+	}
+	wg.Wait()
+	if len(sent) == 0 && sendErr != nil {
+		return mtuRound{}, sendErr
+	}
+	return mtuRound{answered: maps.Clone(p.answered), sent: sent, noticed: p.noticed}, nil
+}
+
+func mtuPatience(rtt, limit time.Duration) time.Duration {
+	if rtt == 0 {
+		return limit
+	}
+	return min(limit, max(mtuWaitFloor, 4*rtt))
 }
 
 type echoProber struct {
@@ -351,10 +426,7 @@ func (p *echoProber) settled(sizes []int, local map[int]bool) bool {
 func (p *echoProber) patience() time.Duration {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.rtt == 0 {
-		return p.limit
-	}
-	return min(p.limit, max(mtuWaitFloor, 4*p.rtt))
+	return mtuPatience(p.rtt, p.limit)
 }
 
 func (p *echoProber) round(ctx context.Context, sizes []int) (mtuRound, error) {

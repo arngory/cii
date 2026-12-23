@@ -35,3 +35,13 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+      - name: MTU probes through a narrow loopback
+        if: runner.os == 'Windows'
+        run: |
+          netsh interface ipv4 set subinterface 1 mtu=1300 store=active
+          netsh interface ipv6 set subinterface 1 mtu=1300 store=active
+          netsh interface ipv4 show subinterfaces
+          netsh interface ipv6 show subinterfaces
+          go test -count=1 -v -run TestPingWithoutFragmentation ./internal/netx
+        env:
+          CII_TEST_LOOPBACK_MTU: "1300"
