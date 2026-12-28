@@ -55,17 +55,19 @@ Add the secret in Settings → Secrets and variables → Actions → New reposit
 
 The README is a short entry page in both languages: what problem cii solves and for whom, the picture, how to run it, a table of sections and links. Details live in `docs/` (`USAGE.md`, `INSTALL.md` and the documents on checks); the README does not repeat them.
 
-`make demo` builds the pictures in `docs/img/` from the same invented data as `cii --demo`: a wide one of 118 columns (1023×626, an aspect ratio of about 1.62) and a narrow one of 60 columns for screens under 700 pixels. The `TestDemoImagesAreCurrent` test fails if the screen has changed and the pictures were not rebuilt.
+`make demo` builds the pictures in `docs/img/` from the same invented data as `cii --demo`, a run with `--extended` and the benchmark: a wide one of 124 columns (1074×1004) and a narrow one of 60 columns for screens under 700 pixels. The `TestDemoImagesAreCurrent` test fails if the screen has changed and the pictures were not rebuilt, and `TestDemoShowsEveryCheck` if a check was added, renamed or removed and the demo data was not updated.
 
 The SVG is written so that browsers and Qt-based viewers, which only understand SVG Tiny, show it the same way: background sizes are numbers, not percentages (Qt reads `100%` as 100 units); the font is the single name `monospace`, without a list or CSS (Qt takes the whole attribute as one font name); frames and score bars are drawn with lines and rectangles, so they do not depend on the font, and every word sits on its own column. `TestWriteSVG` checks these rules.
 
-`make social` builds the link preview picture (Settings → Social preview): `docs/img/social-preview.svg`, 1280×640, from the same demo screen. GitHub only accepts a raster file, so `social-preview.png` lies next to it: a browser screenshot of that SVG at the same size. Take it again if the SVG changes.
+`make social` builds the link preview picture (Settings → Social preview): `docs/img/social-preview.svg`, 1280×640, with a short version of the demo screen: every block is there in full, but only the checks listed in `socialChecks` are shown, so the text stays readable. GitHub only accepts a raster file, so `social-preview.png` lies next to it: a browser screenshot of that SVG at the same size. Take it again if the SVG changes.
 
 ## End-to-end test on recorded responses
 
 `TestRecordedRun` in `cmd/cii` runs every region, service and reputation check that is on by default through the real network policy and ledger, but substitutes the file `cmd/cii/testdata/de-residential.replay` for the network (`netx.Options.Transport` is only set in tests). The test fails if a check contacts a host that is not in its rules, if a request went out without the address filled in or with a foreign User-Agent, or if a record in the file was never needed; it also compares the verdict, the profile and the screen.
 
-File format: a line `=== METHOD URL CODE`, headers, an empty line, the body. Requests without a record get 503. The file contains only invented data (203.0.113.7, DE, AS64500): the responses follow the shape of real ones but are not copied from anyone's run.
+File format: a line `=== METHOD URL CODE`, headers, an empty line, the body. Requests without a record get 503. `TestExtendedRunStaysWithinPolicy` runs all checks, including tier B and every regional catalogue, without records and makes sure that each request goes only to a declared host and has the address filled in.
+
+The file contains only invented data (203.0.113.7, DE, AS64500): the responses follow the shape of real ones but are not copied from anyone's run.
 
 ## Documentation in two languages
 

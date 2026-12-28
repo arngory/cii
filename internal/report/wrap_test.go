@@ -116,7 +116,7 @@ func TestSmallScreens(t *testing.T) {
 		}
 	}
 	narrow := strings.Join(r.Screen(Style{Unicode: true, Width: 50}, "", nil), "\n")
-	if !strings.Contains(narrow, "cc prx VPN Tor hst abu bot") || !strings.Contains(narrow, "ip2location.io  DE") {
+	if !strings.Contains(narrow, "cc prx VPN Tor hst abu bot") || !strings.Contains(narrow, "ip2location.io    DE") {
 		t.Errorf("narrow factor table:\n%s", narrow)
 	}
 	wide := strings.Join(r.Screen(Style{Unicode: true, Width: 80}, "", nil), "\n")

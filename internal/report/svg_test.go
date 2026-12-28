@@ -110,6 +110,27 @@ func TestDemoImagesAreCurrent(t *testing.T) {
 	}
 }
 
+func TestSocialPictureShowsChosenChecks(t *testing.T) {
+	shown := map[string]bool{}
+	for _, res := range Demo("online").IPv4.Services {
+		shown[res.Service] = true
+	}
+	for name := range socialChecks {
+		if !shown[name] {
+			t.Errorf("the demo has no check named %s", name)
+		}
+	}
+	svg, err := SocialSVG()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := bytes.Cut(svg, []byte("\n"))
+	got, err := os.ReadFile(filepath.Join("..", "..", "docs", "img", "social-preview.svg"))
+	if err != nil || !bytes.Contains(got, body) {
+		t.Errorf("docs/img/social-preview.svg is out of date: run `make social` and take social-preview.png again (%v)", err)
+	}
+}
+
 func TestSVGPathMergesTouchingSegments(t *testing.T) {
 	got := svgPath([]segment{
 		{20, 10, 30, 10}, {10, 10, 20, 10}, {40, 10, 50, 10},

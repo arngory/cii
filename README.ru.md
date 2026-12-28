@@ -15,7 +15,7 @@
 
 <picture>
   <source media="(max-width: 700px)" srcset="docs/img/demo-ru-narrow.svg">
-  <img src="docs/img/demo-ru.svg" alt="Пример отчёта cii на выдуманных данных" width="1023">
+  <img src="docs/img/demo-ru.svg" alt="Пример отчёта cii на выдуманных данных" width="1074">
 </picture>
 
 ## Запуск

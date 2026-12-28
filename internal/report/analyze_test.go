@@ -200,7 +200,7 @@ func TestWritePrometheus(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`cii_address_info{point="IPv4",address="203.0.113.7",asn="3320",country="DE"} 1`,
+		`cii_address_info{point="IPv4",address="203.0.113.7",asn="64500",country="DE"} 1`,
 		`cii_check_available{point="IPv4",group="Streaming",service="Net\"flix\\\n"} 1`,
 		`cii_check_available{point="IPv4",group="AI",service="Kimi API (CN)"} 0`,
 		`cii_check_answered{group="DNS",service="Cloudflare 1.1.1.1"} 1`,
@@ -215,7 +215,7 @@ func TestWritePrometheus(t *testing.T) {
 	}
 	b.Reset()
 	r.Scrubbed().WritePrometheus(&b)
-	if strings.Contains(b.String(), "203.0.113") || strings.Contains(b.String(), "3320") {
+	if strings.Contains(b.String(), "203.0.113") || strings.Contains(b.String(), "64500") {
 		t.Errorf("masked metrics leak:\n%s", b.String())
 	}
 }
@@ -245,7 +245,7 @@ func TestAnalyzeResolverExit(t *testing.T) {
 		t.Errorf("a leak behind a tunnel should be a warning:\n%s", tunnel)
 	}
 	screen := strings.Join(r.Screen(Style{Unicode: true, Width: 220}, "", nil), "\n")
-	for _, want := range []string{"DNS exit  DE 203.0.113.53 AS3320 Deutsche Telekom", "DNS exit  NL 198.51.100.53 AS64500 Example DNS"} {
+	for _, want := range []string{"DNS exit  DE 203.0.113.53 AS64500 Example Net", "DNS exit  NL 198.51.100.53 AS64500 Example DNS"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("%q missing on screen:\n%s", want, screen)
 		}
@@ -286,6 +286,7 @@ func TestResolverExitLines(t *testing.T) {
 func TestAnalyzeTransport(t *testing.T) {
 	r := Demo("online")
 	r.Bench = nil
+	r.Censor = slices.DeleteFunc(r.Censor, func(res probe.Result) bool { return res.Group == censor.Transport })
 	r.Censor = append(r.Censor,
 		probe.Result{Group: censor.Transport, Service: "NAT (STUN)", Status: probe.Partial, Detail: "100.64.3.9:40000 → 198.51.100.9:51000, 198.51.100.9:51001",
 			Reason: "symmetric NAT: each destination gets its own mapping, peer-to-peer needs a relay; carrier-grade NAT (local address from 100.64.0.0/10)"},
