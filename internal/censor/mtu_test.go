@@ -210,7 +210,7 @@ func TestPathMTUOverLoopback(t *testing.T) {
 		probeConn.Close()
 	}
 	res := newRunner(n, Options{}).pathMTU(context.Background())
-	if res.Status != probe.Yes || res.Reason != "1500 bytes: full-size packets get through" || res.Detail != "127.0.0.1" || res.Service != "Path MTU" {
+	if res.Status != probe.Yes || res.Reason != "1500 bytes: full-size packets get through" || res.Detail != "1500 bytes to 127.0.0.1" || res.Service != "Path MTU" {
 		t.Errorf("loopback path = %+v", res)
 	}
 	icmpSeen := false

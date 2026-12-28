@@ -1,6 +1,7 @@
 package netx
 
 import (
+	"errors"
 	"net/netip"
 	"os"
 	"strconv"
@@ -38,7 +39,14 @@ func TestEchoThroughNarrowInterface(t *testing.T) {
 		if err := conn.Allow(c.host, ip); err != nil {
 			t.Fatal(err)
 		}
-		if err := conn.DontFragment(); err != nil {
+		err = conn.DontFragment()
+		if ip.Is6() && conn.Datagram() {
+			if !errors.Is(err, os.ErrPermission) {
+				t.Errorf("%s: forbidding fragmentation without root: %v, want a permission error", c.host, err)
+			}
+			continue
+		}
+		if err != nil {
 			t.Fatalf("%s: %v", c.host, err)
 		}
 		send := func(size int) error {
