@@ -1,6 +1,6 @@
 # SEA catalogue — Southeast Asia
 
-[Русская версия](../ru/catalogs/SEA.md)
+[Русская версия](SEA.ru.md)
 
 A port of the `SEA_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_sea.go`, tests in `region_sea_test.go`. The Hotstar and HBO Max checks are shared with the EU catalogue and described in [EU.md](EU.md).
 

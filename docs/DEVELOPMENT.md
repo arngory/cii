@@ -1,6 +1,6 @@
 # Development
 
-[Русская версия](ru/DEVELOPMENT.md)
+[Русская версия](DEVELOPMENT.ru.md)
 
 ## Building and checks
 
@@ -69,7 +69,7 @@ File format: a line `=== METHOD URL CODE`, headers, an empty line, the body. Req
 
 ## Documentation in two languages
 
-English is the main language: `README.md`, `CREDITS.md` and `docs/`. The Russian versions sit next to them: `README.ru.md`, `CREDITS.ru.md` and `docs/ru/` with the same file names, including `docs/ru/catalogs/`. Every paragraph changed in one language is changed in the other in the same commit. The structure (headings, tables, lists) is the same in both, so they can be compared line by line; `TestDocsAreTranslated` checks that every document has its pair and that links lead to existing files. The exception is `docs/RELEASE_NOTES_TEMPLATE.md`, which exists only in English.
+English is the main language: `README.md`, `CREDITS.md` and `docs/`. Every document has a Russian version next to it with the `.ru.md` ending: `README.ru.md`, `docs/USAGE.ru.md`, `docs/catalogs/JP.ru.md`. Every paragraph changed in one language is changed in the other in the same commit. The structure (headings, tables, lists) is the same in both, so they can be compared line by line; `TestDocsAreTranslated` checks that every document has its pair and that links lead to existing files. The exception is `docs/RELEASE_NOTES_TEMPLATE.md`, which exists only in English.
 
 ## Review loop (Claude Code Stop hook)
 

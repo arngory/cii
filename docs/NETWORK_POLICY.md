@@ -1,6 +1,6 @@
 # Network policy
 
-[Русская версия](ru/NETWORK_POLICY.md)
+[Русская версия](NETWORK_POLICY.ru.md)
 
 ## What cii guarantees
 

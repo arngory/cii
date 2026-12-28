@@ -1,6 +1,6 @@
 # How a module is built and plugged in
 
-[Русская версия](ru/MODULES.md)
+[Русская версия](MODULES.ru.md)
 
 This document is for developers of cii modules. General rules are in [NETWORK_POLICY.md](NETWORK_POLICY.md), the structure is in [ARCHITECTURE.md](ARCHITECTURE.md).
 

@@ -1,8 +1,8 @@
 # Каталог EU — Европа
 
-[English version](../../catalogs/EU.md)
+[English version](EU.md)
 
-Перенос блока `EU_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_eu.go`, тесты — `region_eu_test.go`, идентификаторы уровня B — `internal/clientids/region_eoss.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md).
+Перенос блока `EU_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_eu.go`, тесты — `region_eu_test.go`, идентификаторы уровня B — `internal/clientids/region_eoss.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md).
 
 Одна проверка — один запрос с честным User-Agent (браузерный UA, `sec-ch-*` и прочие заголовки браузера из RRC не переносились). Там, где RRC смотрит на конечный адрес после редиректов, cii запрашивает страницу без перехода по редиректу (`NoRedirect`) и читает заголовок `Location`: движок не отдаёт конечный URL, а переход на другой домен всё равно заблокировала бы сетевая политика.
 

@@ -1,8 +1,8 @@
 # Каталог KR — Корея
 
-[English version](../../catalogs/KR.md)
+[English version](KR.md)
 
-Перенос блока `KR_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_kr.go`, тесты — `region_kr_test.go`, идентификаторы уровня B — `internal/clientids/region_jkht.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md); общие соглашения переноса (честный UA, `NoRedirect` вместо конечного URL, `unknown` вместо «да» без признака) — в [JP.md](JP.md).
+Перенос блока `KR_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_kr.go`, тесты — `region_kr_test.go`, идентификаторы уровня B — `internal/clientids/region_jkht.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md); общие соглашения переноса (честный UA, `NoRedirect` вместо конечного URL, `unknown` вместо «да» без признака) — в [JP.md](JP.ru.md).
 
 «Проверено вживую» — один GET 9 ноября 2026 года из дата-центра в США с UA `cii/…`, только для уровня A. Для уровня B живых запросов не было: логика взята из RRC и закреплена тестами на синтетических ответах.
 

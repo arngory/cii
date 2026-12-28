@@ -1,6 +1,6 @@
 # Architecture
 
-[Русская версия](ru/ARCHITECTURE.md)
+[Русская версия](ARCHITECTURE.ru.md)
 
 ## Principles
 

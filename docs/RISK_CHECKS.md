@@ -1,6 +1,6 @@
 # Address reputation, DNSBL and mail
 
-[Русская версия](ru/RISK_CHECKS.md)
+[Русская версия](RISK_CHECKS.ru.md)
 
 The `risk` module answers the question "what does this address look like from the outside": whether it is considered a VPN, a proxy or a data centre, whether it is on mail blocklists, whether outbound port 25 is open, whether it falls within known Tor and cloud ranges. The ideas come from [xykt/IPQuality](https://github.com/xykt/IPQuality) and its DNSBL list; unlike the original, nothing goes through the author's servers, and the paid databases work only with your keys. It is disabled with the `--no-risk` flag; in `--offline` mode only the offline part remains.
 

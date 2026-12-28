@@ -1,6 +1,6 @@
 # Offline data
 
-[Русская версия](ru/DATA_SOURCES.md)
+[Русская версия](DATA_SOURCES.ru.md)
 
 | ID | What | Licence | Key | May be put in releases |
 |---|---|---|---|---|

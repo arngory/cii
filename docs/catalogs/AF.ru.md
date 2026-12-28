@@ -1,8 +1,8 @@
 # Каталог AF — Африка
 
-[English version](../../catalogs/AF.md)
+[English version](AF.md)
 
-Перенос блока `AF_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_af.go`, тесты — `region_af_test.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md); принципы переноса — в [NA.md](NA.md).
+Перенос блока `AF_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_af.go`, тесты — `region_af_test.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md); принципы переноса — в [NA.md](NA.ru.md).
 
 «Проверено вживую» — один GET 9 ноября 2026 года из дата-центра в США с UA `cii/…`. Из Африки ответы не наблюдались.
 

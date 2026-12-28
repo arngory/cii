@@ -1,8 +1,8 @@
 # Каталог JP — Япония
 
-[English version](../../catalogs/JP.md)
+[English version](JP.md)
 
-Перенос блока `JP_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_jp.go`, тесты — `region_jp_test.go`, идентификаторы уровня B — `internal/clientids/region_jkht.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md). Общие помощники `jkht*` (оценка по коду ответа, по маркерам, по коду в JSON, по `Location`) лежат в `region_jp.go` и используются также каталогами KR, HK и TW.
+Перенос блока `JP_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_jp.go`, тесты — `region_jp_test.go`, идентификаторы уровня B — `internal/clientids/region_jkht.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md). Общие помощники `jkht*` (оценка по коду ответа, по маркерам, по коду в JSON, по `Location`) лежат в `region_jp.go` и используются также каталогами KR, HK и TW.
 
 Одна проверка — один запрос. User-Agent честный (`cii/…`); браузерный UA, `sec-ch-*` и прочие заголовки браузера из RRC не переносились. Исключение — две игры уровня B, чей API отвечает только UA приложения (см. таблицу). Там, где RRC смотрит на конечный адрес после редиректов, cii запрашивает страницу без перехода по редиректу (`NoRedirect`) и читает `Location`: движок не отдаёт конечный URL, а переход на другой домен всё равно заблокирует сетевая политика. Любой ответ без ожидаемого признака даёт `unknown`, HTTP-ошибка без признака — `error`; «да» без положительного признака не выдаётся.
 

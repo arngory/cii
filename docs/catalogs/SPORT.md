@@ -1,6 +1,6 @@
 # SPORT catalogue — sport
 
-[Русская версия](../ru/catalogs/SPORT.md)
+[Русская версия](SPORT.ru.md)
 
 A port of the `Sport_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_sport.go`, tests in `region_sport_test.go`, tier B identifiers in `internal/clientids/region_eoss.go`. The catalogue has no list of countries: it is chosen explicitly. NBA TV and Setanta Sports are checks shared with the OC and EU catalogues.
 

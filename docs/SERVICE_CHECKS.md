@@ -1,6 +1,6 @@
 # Service availability checks
 
-[Русская версия](ru/SERVICE_CHECKS.md)
+[Русская версия](SERVICE_CHECKS.ru.md)
 
 The `services` module checks whether services are available from your address. Sources of ideas: [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (the multi-region block), [IPQuality](https://github.com/xykt/IPQuality) and [ipregion](https://github.com/vernette/ipregion); the overlaps between them are merged into one check. The implementation is cii's own, one or two requests per service per run, an honest User-Agent. `--quick` disables the module, `--plan` shows its hosts.
 

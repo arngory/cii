@@ -1,6 +1,6 @@
 # Проверки региона
 
-[English version](../REGION_CHECKS.md)
+[English version](REGION_CHECKS.md)
 
 Модуль `region` спрашивает у GeoIP-провайдеров и у самих сервисов, в какой стране они «видят» ваш адрес, и выводит общий вердикт. Идея и набор источников — из [vernette/ipregion](https://github.com/vernette/ipregion), реализация своя. Каждая проверка — один запрос на адрес за запуск, с честным User-Agent. `--quick` отключает модуль, `--plan` показывает все его хосты.
 
@@ -30,7 +30,7 @@
 | country.is | `api.country.is/{ip}` | — | открытый сервис |
 | geojs.io | `get.geojs.io/v1/ip/country.json?ip=` | — | |
 | ipbase.com | `api.ipbase.com/v2/info?ip=` | — | бесплатный лимит без ключа |
-| ipquery.io | `api.ipquery.io/{ip}` | — | в том же ответе — флаги VPN, Tor, прокси, дата-центр, мобильная сеть и оценка риска (см. [RISK_CHECKS.md](RISK_CHECKS.md#профиль-адреса)) |
+| ipquery.io | `api.ipquery.io/{ip}` | — | в том же ответе — флаги VPN, Tor, прокси, дата-центр, мобильная сеть и оценка риска (см. [RISK_CHECKS.md](RISK_CHECKS.ru.md#профиль-адреса)) |
 | ipwho.is | `ipwho.is/{ip}` | — | бесплатно для некоммерческого использования |
 | DB-IP | `api.db-ip.com/v2/free/{ip}` | — | бесплатный API DB-IP без ключа, с суточным лимитом |
 | ip-api.com | `http://ip-api.com/json/{ip}?fields=status,countryCode,proxy,hosting,mobile` | — | бесплатно для некоммерческого использования, только HTTP и только по IPv4; для IPv6-адреса запрос идёт по IPv4; в том же ответе — флаги прокси, хостинга и мобильной сети |
@@ -92,6 +92,6 @@
 
 | Что | Почему |
 |---|---|
-| демо-токен MaxMind со страницы демо, `demo.ip-api.com` | постоянный демо-ключ сайта и демо-эндпоинт платного API (уровень C). `ipinfo.io/widget/demo` в проверке региона не используется; модуль risk обращается к нему только с `--extended` (см. [RISK_CHECKS.md](RISK_CHECKS.md)) |
+| демо-токен MaxMind со страницы демо, `demo.ip-api.com` | постоянный демо-ключ сайта и демо-эндпоинт платного API (уровень C). `ipinfo.io/widget/demo` в проверке региона не используется; модуль risk обращается к нему только с `--extended` (см. [RISK_CHECKS.md](RISK_CHECKS.ru.md)) |
 | встроенные ключи ipregistry, geoapify, air-port-codes | чужие ключи (уровень C); ipregistry и geoapify доступны с вашими ключами, справочник аэропортов встроен |
 | `speed.cloudflare.com/meta` | без поддельного `Referer` отвечает 403; та же информация есть в `cdn-cgi/trace` |

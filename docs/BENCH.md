@@ -1,6 +1,6 @@
 # Benchmarks: `cii bench`
 
-[Русская версия](ru/BENCH.md)
+[Русская версия](BENCH.ru.md)
 
 The benchmark answers the question "what kind of machine is this and what is its link like". It is run either as the separate `cii bench` command with the settings below, or with the `cii --bench` flag after the other checks, with the default settings (the "Benchmark" panel on the common screen, the current step is shown in the title). The ideas are taken from [masonr/yet-another-bench-script](https://github.com/masonr/yet-another-bench-script) and [teddysun/across](https://github.com/teddysun/across) (bench.sh), but everything is reimplemented in Go inside cii's network policy: nothing is downloaded, the results are not sent anywhere, every address is declared in advance and is visible in `--plan`.
 

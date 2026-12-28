@@ -1,6 +1,6 @@
 # Audit of the example projects
 
-[Русская версия](ru/UPSTREAM_AUDIT.md)
+[Русская версия](UPSTREAM_AUDIT.ru.md)
 
 The first audit was in November 2026, the latest comparison on 23 December 2026 (see the [comparison log](#comparison-log)). The code of these projects is **neither called nor downloaded** by cii. Ideas, check logic and formats are taken and rewritten in Go; where fragments are carried over directly, authorship is preserved (see [CREDITS.md](../CREDITS.md)).
 

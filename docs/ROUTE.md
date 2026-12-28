@@ -1,6 +1,6 @@
 # Routes: `cii route`
 
-[Русская версия](ru/ROUTE.md)
+[Русская версия](ROUTE.ru.md)
 
 The module shows how traffic reaches the major networks: directly, via peering, via transit or with a detour. The idea and the thresholds come from [remnawave/geocheck](https://github.com/remnawave/geocheck); the implementation is cii's own.
 

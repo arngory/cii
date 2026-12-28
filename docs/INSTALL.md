@@ -1,6 +1,6 @@
 # Installation
 
-[Русская версия](ru/INSTALL.md)
+[Русская версия](INSTALL.ru.md)
 
 ## In one line
 

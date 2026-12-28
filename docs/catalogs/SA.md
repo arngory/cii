@@ -1,6 +1,6 @@
 # SA catalogue — Latin America
 
-[Русская версия](../ru/catalogs/SA.md)
+[Русская версия](SA.ru.md)
 
 A port of the `SA_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_sa.go` (the checks are shared with the NA catalogue and implemented in `region_na.go`), tests in `region_sa_test.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); porting principles are in [NA.md](NA.md).
 

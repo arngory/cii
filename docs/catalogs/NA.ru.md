@@ -1,8 +1,8 @@
 # Каталог NA — Северная Америка
 
-[English version](../../catalogs/NA.md)
+[English version](NA.md)
 
-Перенос блока `NA_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_na.go`, тесты — `region_na_test.go`, идентификаторы уровня B — `internal/clientids/region_nasa.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md). Каталог выбирается для US и CA.
+Перенос блока `NA_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_na.go`, тесты — `region_na_test.go`, идентификаторы уровня B — `internal/clientids/region_nasa.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md). Каталог выбирается для US и CA.
 
 Одна проверка — один запрос. User-Agent честный (`cii/…`), браузерные заголовки `sec-ch-*`, `sec-fetch-*` из RRC не переносились. Где RRC смотрит на конечный адрес после редиректов (`url_effective`), cii запрашивает страницу без перехода (`NoRedirect`) и читает `Location`: движок не отдаёт конечный URL, а переход на чужой домен всё равно заблокировала бы сетевая политика. Незнакомый редирект → `unknown` с адресом в `reason`, а не «да».
 

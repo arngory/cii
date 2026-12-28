@@ -1,6 +1,6 @@
 # KR catalogue — Korea
 
-[Русская версия](../ru/catalogs/KR.md)
+[Русская версия](KR.ru.md)
 
 A port of the `KR_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_kr.go`, tests in `region_kr_test.go`, tier B identifiers in `internal/clientids/region_jkht.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); common porting conventions (honest UA, `NoRedirect` instead of the final URL, `unknown` instead of "yes" without a sign) are in [JP.md](JP.md).
 

@@ -1,11 +1,11 @@
 # Архитектура
 
-[English version](../ARCHITECTURE.md)
+[English version](ARCHITECTURE.md)
 
 ## Принципы
 
 - Один статический бинарник Go (`CGO_ENABLED=0`): Linux amd64/arm64/arm/386/mips/mipsle/riscv64, macOS amd64/arm64, Windows amd64/arm64.
-- Вся сеть идёт через `internal/netx`: политика + журнал. Подробности — в [NETWORK_POLICY.md](NETWORK_POLICY.md).
+- Вся сеть идёт через `internal/netx`: политика + журнал. Подробности — в [NETWORK_POLICY.md](NETWORK_POLICY.ru.md).
 - Справочники, которые можно распространять, встраиваются в бинарник. Крупные базы лежат в каталоге данных и обновляются только явной командой.
 - Собственные реализации там, где это разумно (iperf3-клиент, DNS/DoH/DoT, MTProto-проба, дисковый и CPU-тесты). Внешние программы — только если они уже установлены пользователем и по флагу. cii их не скачивает, а при отсутствии подсказывает команду установки для вашего дистрибутива.
 - Прозаические пояснения живут в `docs/`, код — без поясняющих комментариев.
@@ -21,12 +21,12 @@
 | `internal/geodb` | Поиск по локальным `.mmdb` (схемы GeoIP2/DB-IP и IPinfo Lite приводятся к одному `Record`), атрибуция по лицензиям |
 | `internal/datasrc` | Реестр баз (ID, лицензия, хосты, нужен ли ключ), загрузка с проверкой формата mmdb, атомарная замена файла, `manifest.json` с sha256 |
 | `internal/probe` | Общий движок проверок: `Check` (запросы, уровень A/B, ключ пользователя, функция оценки), запуск с ограничением параллельности через `netx`, извлечение данных (JSON-путь, регулярки, заголовки), `Select` и правила политики |
-| `internal/region` | Каталог проверок региона и вердикт с равным весом групп. Перечень — в [REGION_CHECKS.md](REGION_CHECKS.md) |
-| `internal/services` | Каталог проверок доступности сервисов. Перечень — в [SERVICE_CHECKS.md](SERVICE_CHECKS.md) |
-| `internal/risk` | Репутация адреса (keyless proxycheck.io + платные базы с ключом пользователя), DNSBL с правилами FUP через `netx.LookupHost`, проба SMTP через `netx.Dial`, офлайн-списки Tor и облаков со своим манифестом. Перечень — в [RISK_CHECKS.md](RISK_CHECKS.md) |
-| `internal/censor` | `cii censor`: собственный DNS по UDP/DoH/DoT, детектор подмены, веб-проверки с `httptrace`-фазами, MTProto-рукопожатие Telegram — всё через `netx`. Перечень — в [CENSOR_CHECKS.md](CENSOR_CHECKS.md) |
-| `internal/route` | `cii route` и `--route`: трассировка ICMP с параллельными TTL (нужен root или `CAP_NET_RAW`), время TCP-соединения как запасной вариант, ASN хопов из локальной базы, вердикты по задержке и транзитным AS. Описание — в [ROUTE.md](ROUTE.md) |
-| `internal/bench` | `cii bench`: сведения о системе из `/proc` и `/sys`, дисковый тест с прямым вводом-выводом, CPU-тест, скорость через Cloudflare, собственный iperf3-клиент; установленные iperf3 и fio — по флагу. Описание — в [BENCH.md](BENCH.md) |
+| `internal/region` | Каталог проверок региона и вердикт с равным весом групп. Перечень — в [REGION_CHECKS.md](REGION_CHECKS.ru.md) |
+| `internal/services` | Каталог проверок доступности сервисов. Перечень — в [SERVICE_CHECKS.md](SERVICE_CHECKS.ru.md) |
+| `internal/risk` | Репутация адреса (keyless proxycheck.io + платные базы с ключом пользователя), DNSBL с правилами FUP через `netx.LookupHost`, проба SMTP через `netx.Dial`, офлайн-списки Tor и облаков со своим манифестом. Перечень — в [RISK_CHECKS.md](RISK_CHECKS.ru.md) |
+| `internal/censor` | `cii censor`: собственный DNS по UDP/DoH/DoT, детектор подмены, веб-проверки с `httptrace`-фазами, MTProto-рукопожатие Telegram — всё через `netx`. Перечень — в [CENSOR_CHECKS.md](CENSOR_CHECKS.ru.md) |
+| `internal/route` | `cii route` и `--route`: трассировка ICMP с параллельными TTL (нужен root или `CAP_NET_RAW`), время TCP-соединения как запасной вариант, ASN хопов из локальной базы, вердикты по задержке и транзитным AS. Описание — в [ROUTE.md](ROUTE.ru.md) |
+| `internal/bench` | `cii bench`: сведения о системе из `/proc` и `/sys`, дисковый тест с прямым вводом-выводом, CPU-тест, скорость через Cloudflare, собственный iperf3-клиент; установленные iperf3 и fio — по флагу. Описание — в [BENCH.md](BENCH.ru.md) |
 | `internal/clientids` | Все сторонние идентификаторы клиентов, нужные проверкам уровня B, в одном месте |
 | `internal/refdata` | Встроенные справочники: названия стран (CLDR) и «IATA → страна» (OurAirports); генерируются `go generate ./internal/refdata` |
 | `internal/config` | Необязательный `config.yaml`: свои ключи, свой список echo-сервисов, набор баз по умолчанию |

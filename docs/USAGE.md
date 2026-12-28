@@ -1,6 +1,6 @@
 # Usage
 
-[Русская версия](ru/USAGE.md)
+[Русская версия](USAGE.ru.md)
 
 ## Menu
 

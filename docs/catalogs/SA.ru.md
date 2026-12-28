@@ -1,8 +1,8 @@
 # Каталог SA — Латинская Америка
 
-[English version](../../catalogs/SA.md)
+[English version](SA.md)
 
-Перенос блока `SA_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_sa.go` (проверки общие с каталогом NA, реализация — в `region_na.go`), тесты — `region_sa_test.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md); принципы переноса — в [NA.md](NA.md).
+Перенос блока `SA_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_sa.go` (проверки общие с каталогом NA, реализация — в `region_na.go`), тесты — `region_sa_test.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.ru.md) и [MODULES.md](../MODULES.ru.md); принципы переноса — в [NA.md](NA.ru.md).
 
 «Проверено вживую» — один GET 9 ноября 2026 года из дата-центра в США с UA `cii/…`, только для уровня A. Из Латинской Америки ответы не наблюдались.
 
@@ -11,7 +11,7 @@
 | Сервис | Уровень | Запрос | Логика | Проверено вживую |
 |---|---|---|---|---|
 | Paramount+ | A | `GET www.paramountplus.com/` (с редиректами) | `pageProps.region`: код страны → `yes` со страной; `intl` → `no`; иначе `unknown` | да, из США: `yes (US)`; латиноамериканский ответ не наблюдался |
-| HBO Max | B | `GET www.hbomax.com/` с браузерным User-Agent | 200 и страна из `countryCode=`: US или есть в списке `"url":"/xx/yy"` → `yes`; нет в списке → `no`; нет страны или списка → `unknown` | частично: честный UA → 403 Akamai → `error`; причина уровня B — в [NA.md](NA.md) |
+| HBO Max | B | `GET www.hbomax.com/` с браузерным User-Agent | 200 и страна из `countryCode=`: US или есть в списке `"url":"/xx/yy"` → `yes`; нет в списке → `no`; нет страны или списка → `unknown` | частично: честный UA → 403 Akamai → `error`; причина уровня B — в [NA.md](NA.ru.md) |
 
 ## Не включено
 

@@ -1,6 +1,6 @@
 # NA catalogue — North America
 
-[Русская версия](../ru/catalogs/NA.md)
+[Русская версия](NA.ru.md)
 
 A port of the `NA_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_na.go`, tests in `region_na_test.go`, tier B identifiers in `internal/clientids/region_nasa.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md). The catalogue is chosen for US and CA.
 

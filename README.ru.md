@@ -32,27 +32,27 @@ Windows (PowerShell):
 iwr https://github.com/arngory/cii/releases/latest/download/cii-windows-amd64.exe -OutFile cii.exe; .\cii.exe
 ```
 
-Без параметров cii показывает меню режимов; номер или флаги можно дописать сразу: `./cii 2m`. Homebrew, Scoop, Docker, пакеты и проверка подписи — в [docs/INSTALL.md](docs/ru/INSTALL.md).
+Без параметров cii показывает меню режимов; номер или флаги можно дописать сразу: `./cii 2m`. Homebrew, Scoop, Docker, пакеты и проверка подписи — в [docs/INSTALL.md](docs/INSTALL.ru.md).
 
 ## Что проверяет
 
 | Раздел | Что внутри | Подробнее |
 |---|---|---|
-| Качество IP | тип адреса, оценки риска, прокси, VPN, Tor, хостинг, чёрные списки, почта | [RISK_CHECKS](docs/ru/RISK_CHECKS.md) |
-| Регион | страна по GeoIP-базам и по мнению платформ, CDN-узлы | [REGION_CHECKS](docs/ru/REGION_CHECKS.md) |
-| Сервисы | стриминг, AI, сайты; региональные каталоги | [SERVICE_CHECKS](docs/ru/SERVICE_CHECKS.md) |
-| Цензура | DNS, перехват 53-го порта, DPI, геоблокировки, Telegram, captive-портал | [CENSOR_CHECKS](docs/ru/CENSOR_CHECKS.md) |
-| Маршруты | пути к крупным сетям: напрямую, транзит, крюк | [ROUTE](docs/ru/ROUTE.md) |
-| Бенчмарк | система, диск, CPU, скорость, iperf3 | [BENCH](docs/ru/BENCH.md) |
+| Качество IP | тип адреса, оценки риска, прокси, VPN, Tor, хостинг, чёрные списки, почта | [RISK_CHECKS](docs/RISK_CHECKS.ru.md) |
+| Регион | страна по GeoIP-базам и по мнению платформ, CDN-узлы | [REGION_CHECKS](docs/REGION_CHECKS.ru.md) |
+| Сервисы | стриминг, AI, сайты; региональные каталоги | [SERVICE_CHECKS](docs/SERVICE_CHECKS.ru.md) |
+| Цензура | DNS, перехват 53-го порта, DPI, геоблокировки, Telegram, captive-портал | [CENSOR_CHECKS](docs/CENSOR_CHECKS.ru.md) |
+| Маршруты | пути к крупным сетям: напрямую, транзит, крюк | [ROUTE](docs/ROUTE.ru.md) |
+| Бенчмарк | система, диск, CPU, скорость, iperf3 | [BENCH](docs/BENCH.ru.md) |
 
-cii обращается только к адресам, которые объявил заранее (`cii --plan` печатает их все), ничего никуда не отправляет и не пользуется чужими ключами: [сетевая политика](docs/ru/NETWORK_POLICY.md).
+cii обращается только к адресам, которые объявил заранее (`cii --plan` печатает их все), ничего никуда не отправляет и не пользуется чужими ключами: [сетевая политика](docs/NETWORK_POLICY.ru.md).
 
 ## Документация
 
-- [Использование](docs/ru/USAGE.md) — меню, команды, флаги, лог, `--mask`
-- [Установка](docs/ru/INSTALL.md) и [конфигурация](docs/ru/CONFIG.md)
-- [Офлайн-базы и лицензии данных](docs/ru/DATA_SOURCES.md)
-- Разработчикам: [архитектура](docs/ru/ARCHITECTURE.md), [сборка и релизы](docs/ru/DEVELOPMENT.md), [план](docs/ru/ROADMAP.md), [благодарности](CREDITS.ru.md)
+- [Использование](docs/USAGE.ru.md) — меню, команды, флаги, лог, `--mask`
+- [Установка](docs/INSTALL.ru.md) и [конфигурация](docs/CONFIG.ru.md)
+- [Офлайн-базы и лицензии данных](docs/DATA_SOURCES.ru.md)
+- Разработчикам: [архитектура](docs/ARCHITECTURE.ru.md), [сборка и релизы](docs/DEVELOPMENT.ru.md), [план](docs/ROADMAP.ru.md), [благодарности](CREDITS.ru.md)
 
 ## Лицензия
 

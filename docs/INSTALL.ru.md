@@ -1,6 +1,6 @@
 # Установка
 
-[English version](../INSTALL.md)
+[English version](INSTALL.md)
 
 ## Одной командой
 

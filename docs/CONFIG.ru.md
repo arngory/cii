@@ -1,6 +1,6 @@
 # Конфигурация
 
-[English version](../CONFIG.md)
+[English version](CONFIG.md)
 
 Конфиг необязателен. По умолчанию он ищется в `<каталог конфига>/cii/config.yaml`: на Linux это `~/.config/cii/config.yaml`; путь можно переопределить через `CII_CONFIG_DIR` или `--config`. Каталог данных: `~/.local/share/cii` на Linux, `~/Library/Application Support/cii` на macOS, `%LOCALAPPDATA%\cii` на Windows; переопределяется через `CII_DATA_DIR` или `--data-dir`.
 
@@ -70,12 +70,12 @@ services:
 | `ipregistry_key`, `geoapify_key` | включают соответствующие проверки региона |
 | `ip2location_key` | снимает суточный лимит анонимных запросов к ip2location.io |
 | `proxycheck_key` | снимает дневной лимит анонимных запросов к proxycheck.io |
-| `ipapi_is_key`, `abuseipdb_key`, `ipqs_key`, `ipdata_key` | включают соответствующие проверки репутации (см. [RISK_CHECKS.md](RISK_CHECKS.md)) |
-| `gemini_api_key` | включает проверку региона Gemini API (см. [SERVICE_CHECKS.md](SERVICE_CHECKS.md)) |
+| `ipapi_is_key`, `abuseipdb_key`, `ipqs_key`, `ipdata_key` | включают соответствующие проверки репутации (см. [RISK_CHECKS.md](RISK_CHECKS.ru.md)) |
+| `gemini_api_key` | включает проверку региона Gemini API (см. [SERVICE_CHECKS.md](SERVICE_CHECKS.ru.md)) |
 
 ## `checks`
 
-Какие группы проверок входят в запуск `cii` и `cii watch` по умолчанию. `only` — только эти, `skip` — кроме этих; имена печатает `cii groups`. Флаги `--only` и `--quick` заменяют весь раздел, `--skip` добавляется к нему. Группы, которым нужна сеть, при `--offline` из конфига молча пропускаются. Описание групп — в [USAGE.md](USAGE.md#группы-проверок).
+Какие группы проверок входят в запуск `cii` и `cii watch` по умолчанию. `only` — только эти, `skip` — кроме этих; имена печатает `cii groups`. Флаги `--only` и `--quick` заменяют весь раздел, `--skip` добавляется к нему. Группы, которым нужна сеть, при `--offline` из конфига молча пропускаются. Описание групп — в [USAGE.md](USAGE.ru.md#группы-проверок).
 
 ## `data.sources`
 
@@ -116,11 +116,11 @@ dns: quad9
 
 ## `route`
 
-`targets` — свои цели для `cii route` и `cii --route` в виде `[имя=]хост[@asn]`; они добавляются к встроенному списку. Подробности — в [ROUTE.md](ROUTE.md).
+`targets` — свои цели для `cii route` и `cii --route` в виде `[имя=]хост[@asn]`; они добавляются к встроенному списку. Подробности — в [ROUTE.md](ROUTE.ru.md).
 
 ## `services`
 
-Свои проверки доступности: по одному запросу `GET` на каждый адрес, результат попадает в панель «Регион и сервисы» рядом со встроенными. До 32 проверок. Как читается ответ — в [SERVICE_CHECKS.md](SERVICE_CHECKS.md#свои-проверки).
+Свои проверки доступности: по одному запросу `GET` на каждый адрес, результат попадает в панель «Регион и сервисы» рядом со встроенными. До 32 проверок. Как читается ответ — в [SERVICE_CHECKS.md](SERVICE_CHECKS.ru.md#свои-проверки).
 
 | Поле | Значение |
 |---|---|

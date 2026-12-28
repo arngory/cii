@@ -1,6 +1,6 @@
 # AF catalogue — Africa
 
-[Русская версия](../ru/catalogs/AF.md)
+[Русская версия](AF.ru.md)
 
 A port of the `AF_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_af.go`, tests in `region_af_test.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); porting principles are in [NA.md](NA.md).
 

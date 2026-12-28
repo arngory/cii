@@ -1,6 +1,6 @@
 # HK catalogue — Hong Kong and Macao
 
-[Русская версия](../ru/catalogs/HK.md)
+[Русская версия](HK.ru.md)
 
 A port of the `HK_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_hk.go`, tests in `region_hk_test.go`, tier B identifiers in `internal/clientids/region_jkht.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); common porting conventions (honest UA, `NoRedirect` instead of the final URL, `unknown` instead of "yes" without a sign) are in [JP.md](JP.md).
 

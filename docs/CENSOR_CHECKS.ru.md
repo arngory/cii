@@ -1,6 +1,6 @@
 # Проверки цензуры: `cii censor`
 
-[English version](../CENSOR_CHECKS.md)
+[English version](CENSOR_CHECKS.md)
 
 Порт [vernette/censorcheck](https://github.com/vernette/censorcheck) (MIT) на Go внутри общей сетевой политики cii. Модуль отвечает не на вопрос «где мой адрес», а «что с этой точки блокируют». Обычный запуск `cii` проверяет режимы `dns`, `telegram` и `portal` (секунды), `cii --extended` добавляет `dpi` и `geoblock`, `--no-censor` и `--quick` отключают проверки; на экране это панель «Censorship» со счётчиками и находками. `cii censor` — только цензура, со всеми режимами, полной сеткой и своими списками. `--plan` показывает все адреса, к которым проверки могут обратиться.
 

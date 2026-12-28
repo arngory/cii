@@ -1,6 +1,6 @@
 # JP catalogue — Japan
 
-[Русская версия](../ru/catalogs/JP.md)
+[Русская версия](JP.ru.md)
 
 A port of the `JP_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_jp.go`, tests in `region_jp_test.go`, tier B identifiers in `internal/clientids/region_jkht.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md). The shared `jkht*` helpers (evaluation by response code, by markers, by a code in JSON, by `Location`) are in `region_jp.go` and are also used by the KR, HK and TW catalogues.
 

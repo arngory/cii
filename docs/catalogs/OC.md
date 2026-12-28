@@ -1,6 +1,6 @@
 # OC catalogue — Oceania (Australia, New Zealand)
 
-[Русская версия](../ru/catalogs/OC.md)
+[Русская версия](OC.ru.md)
 
 A port of the `OA_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_oc.go`, tests in `region_oc_test.go`, tier B identifiers in `internal/clientids/region_eoss.go`. The NBA TV, Acorn TV, BritBox and Paramount+ checks are shared with the EU and SPORT catalogues and described in [EU.md](EU.md) and [SPORT.md](SPORT.md).
 

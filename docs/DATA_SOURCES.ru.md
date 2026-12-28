@@ -1,6 +1,6 @@
 # Офлайн-данные
 
-[English version](../DATA_SOURCES.md)
+[English version](DATA_SOURCES.md)
 
 | ID | Что | Лицензия | Ключ | Можно класть в релизы |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@
 
 ## Наборы модуля `risk`
 
-Официальные диапазоны AWS, GCP, Oracle, Cloudflare и DigitalOcean, список выходных узлов Tor, Spamhaus DROP и типы сетей PeeringDB скачиваются той же командой `cii data update` и хранятся отдельно, в `data/risk/`. Принцип тот же: только первоисточник, только явное обновление, sha256 в манифесте. В релизы они не кладутся. Перечень, условия использования и формат — в [RISK_CHECKS.md](RISK_CHECKS.md).
+Официальные диапазоны AWS, GCP, Oracle, Cloudflare и DigitalOcean, список выходных узлов Tor, Spamhaus DROP и типы сетей PeeringDB скачиваются той же командой `cii data update` и хранятся отдельно, в `data/risk/`. Принцип тот же: только первоисточник, только явное обновление, sha256 в манифесте. В релизы они не кладутся. Перечень, условия использования и формат — в [RISK_CHECKS.md](RISK_CHECKS.ru.md).
 
 ## Релизные снимки
 

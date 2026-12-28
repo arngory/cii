@@ -1,6 +1,6 @@
 # Roadmap
 
-[Русская версия](ru/ROADMAP.md)
+[Русская версия](ROADMAP.ru.md)
 
 ## 1. Core — done
 

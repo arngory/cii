@@ -1,6 +1,6 @@
 # Configuration
 
-[Русская версия](ru/CONFIG.md)
+[Русская версия](CONFIG.ru.md)
 
 The config is optional. By default it is looked up at `<config dir>/cii/config.yaml`: on Linux this is `~/.config/cii/config.yaml`; the path can be overridden with `CII_CONFIG_DIR` or `--config`. Data directory: `~/.local/share/cii` on Linux, `~/Library/Application Support/cii` on macOS, `%LOCALAPPDATA%\cii` on Windows; it is overridden with `CII_DATA_DIR` or `--data-dir`.
 

@@ -1,6 +1,6 @@
 # Region checks
 
-[Русская версия](ru/REGION_CHECKS.md)
+[Русская версия](REGION_CHECKS.ru.md)
 
 The `region` module asks GeoIP providers and the services themselves which country they "see" your address in, and produces an overall verdict. The idea and the set of sources come from [vernette/ipregion](https://github.com/vernette/ipregion); the implementation is cii's own. Each check is one request per address per run, with an honest User-Agent. `--quick` disables the module, `--plan` shows all its hosts.
 

@@ -34,17 +34,16 @@ func docShape(text string) (shape []string) {
 
 func TestDocsAreTranslated(t *testing.T) {
 	root := filepath.Join("..", "..")
-	pairs := map[string]string{"README.md": "README.ru.md", "CREDITS.md": "CREDITS.ru.md"}
-	for _, dir := range []string{"docs", "docs/catalogs"} {
-		for _, lang := range []string{dir, strings.Replace(dir, "docs", "docs/ru", 1)} {
-			files, err := filepath.Glob(filepath.Join(root, lang, "*.md"))
-			if err != nil || len(files) == 0 {
-				t.Fatalf("no documents in %s: %v", lang, err)
-			}
-			for _, f := range files {
-				if name := filepath.Base(f); name != "RELEASE_NOTES_TEMPLATE.md" {
-					pairs[dir+"/"+name] = strings.Replace(dir, "docs", "docs/ru", 1) + "/" + name
-				}
+	pairs := map[string]string{}
+	for _, dir := range []string{"", "docs/", "docs/catalogs/"} {
+		files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.md"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no documents in %q: %v", dir, err)
+		}
+		for _, f := range files {
+			name := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(f), ".md"), ".ru")
+			if name != "RELEASE_NOTES_TEMPLATE" {
+				pairs[dir+name+".md"] = dir + name + ".ru.md"
 			}
 		}
 	}

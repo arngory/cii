@@ -1,6 +1,6 @@
 # IN catalogue — India
 
-[Русская версия](../ru/catalogs/IN.md)
+[Русская версия](IN.ru.md)
 
 A port of the `IN_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_in.go` (Hotstar and NBA TV are shared checks from `shared.go`), tests in `region_in_test.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); porting principles are in [NA.md](NA.md).
 

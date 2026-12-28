@@ -1,6 +1,6 @@
 # Censorship checks: `cii censor`
 
-[Русская версия](ru/CENSOR_CHECKS.md)
+[Русская версия](CENSOR_CHECKS.ru.md)
 
 A port of [vernette/censorcheck](https://github.com/vernette/censorcheck) (MIT) to Go inside cii's common network policy. The module answers not the question "where is my address" but "what is being blocked from this vantage point". A normal `cii` run checks the `dns`, `telegram` and `portal` modes (seconds), `cii --extended` adds `dpi` and `geoblock`, `--no-censor` and `--quick` disable the checks; on screen this is the "Censorship" panel with counters and findings. `cii censor` is censorship only, with all modes, the full grid and custom lists. `--plan` shows all addresses that the checks may contact.
 
