@@ -1,67 +1,69 @@
-# Архитектура
+# Architecture
 
-## Принципы
+[Русская версия](ARCHITECTURE.ru.md)
 
-- Один статический бинарник Go (`CGO_ENABLED=0`): Linux amd64/arm64/arm/386/mips/mipsle/riscv64, macOS amd64/arm64, Windows amd64/arm64.
-- Вся сеть идёт через `internal/netx`: политика + журнал. Подробности — в [NETWORK_POLICY.md](NETWORK_POLICY.md).
-- Справочники, которые можно распространять, встраиваются в бинарник. Крупные базы лежат в каталоге данных и обновляются только явной командой.
-- Собственные реализации там, где это разумно (iperf3-клиент, DNS/DoH/DoT, MTProto-проба, дисковый и CPU-тесты). Внешние программы — только если они уже установлены пользователем и по флагу. cii их не скачивает, а при отсутствии подсказывает команду установки для вашего дистрибутива.
-- Прозаические пояснения живут в `docs/`, код — без поясняющих комментариев.
+## Principles
 
-## Пакеты
+- One static Go binary (`CGO_ENABLED=0`): Linux amd64/arm64/arm/386/mips/mipsle/riscv64, macOS amd64/arm64, Windows amd64/arm64.
+- All network access goes through `internal/netx`: a policy plus a ledger. Details are in [NETWORK_POLICY.md](NETWORK_POLICY.md).
+- Reference data that may be redistributed is embedded in the binary. Large databases live in the data directory and are updated only by an explicit command.
+- Own implementations where that is reasonable (iperf3 client, DNS/DoH/DoT, MTProto probe, disk and CPU tests). External programs are used only if the user already has them installed, and only behind a flag. cii does not download them; when one is missing it suggests the install command for your distribution.
+- Prose explanations live in `docs/`; the code has no explanatory comments.
 
-| Пакет | Назначение |
+## Packages
+
+| Package | Purpose |
 |---|---|
-| `cmd/cii` | CLI: разбор флагов, подкоманды, сборка отчёта; сессия запуска с частичными результатами (`session.go`) и живой экран в альтернативном буфере терминала (`screen.go`), на Windows — с включением обработки ANSI-последовательностей |
-| `internal/netx` | `Policy` (allowlist по модулям, точные хосты и `*.suffix`), `Net` (HTTP-клиент с guard на каждом запросе и редиректе), выбор семейства IP, привязка к адресу или интерфейсу, прокси |
-| `internal/ledger` | Журнал соединений: модуль, назначение, хост, протокол, число запросов, ошибок и блокировок |
-| `internal/ipdetect` | Публичные адреса: интерфейсы, затем echo-сервисы по порядку (форматы `plain`, `trace`, `json:поле`), с проверкой семейства ответа |
-| `internal/geodb` | Поиск по локальным `.mmdb` (схемы GeoIP2/DB-IP и IPinfo Lite приводятся к одному `Record`), атрибуция по лицензиям |
-| `internal/datasrc` | Реестр баз (ID, лицензия, хосты, нужен ли ключ), загрузка с проверкой формата mmdb, атомарная замена файла, `manifest.json` с sha256 |
-| `internal/probe` | Общий движок проверок: `Check` (запросы, уровень A/B, ключ пользователя, функция оценки), запуск с ограничением параллельности через `netx`, извлечение данных (JSON-путь, регулярки, заголовки), `Select` и правила политики |
-| `internal/region` | Каталог проверок региона и вердикт с равным весом групп. Перечень — в [REGION_CHECKS.md](REGION_CHECKS.md) |
-| `internal/services` | Каталог проверок доступности сервисов. Перечень — в [SERVICE_CHECKS.md](SERVICE_CHECKS.md) |
-| `internal/risk` | Репутация адреса (keyless proxycheck.io + платные базы с ключом пользователя), DNSBL с правилами FUP через `netx.LookupHost`, проба SMTP через `netx.Dial`, офлайн-списки Tor и облаков со своим манифестом. Перечень — в [RISK_CHECKS.md](RISK_CHECKS.md) |
-| `internal/censor` | `cii censor`: собственный DNS по UDP/DoH/DoT, детектор подмены, веб-проверки с `httptrace`-фазами, MTProto-рукопожатие Telegram — всё через `netx`. Перечень — в [CENSOR_CHECKS.md](CENSOR_CHECKS.md) |
-| `internal/route` | `cii route` и `--route`: трассировка ICMP с параллельными TTL (нужен root или `CAP_NET_RAW`), время TCP-соединения как запасной вариант, ASN хопов из локальной базы, вердикты по задержке и транзитным AS. Описание — в [ROUTE.md](ROUTE.md) |
-| `internal/bench` | `cii bench`: сведения о системе из `/proc` и `/sys`, дисковый тест с прямым вводом-выводом, CPU-тест, скорость через Cloudflare, собственный iperf3-клиент; установленные iperf3 и fio — по флагу. Описание — в [BENCH.md](BENCH.md) |
-| `internal/clientids` | Все сторонние идентификаторы клиентов, нужные проверкам уровня B, в одном месте |
-| `internal/refdata` | Встроенные справочники: названия стран (CLDR) и «IATA → страна» (OurAirports); генерируются `go generate ./internal/refdata` |
-| `internal/config` | Необязательный `config.yaml`: свои ключи, свой список echo-сервисов, набор баз по умолчанию |
-| `internal/report` | Кадр основного запуска в одну, две или три колонки по ширине окна (`screen.go`, `profile.go`), компактный вывод `lookup`, `censor` и `bench` (`compact.go`), подробные таблицы для `--debug` и лога (`probes.go`, `report.go`), JSON, маскирование адресов, план, журнал; выравнивание по видимой ширине с учётом цвета (`grid.go`) |
-| `internal/runlog` | Локальный лог каждого запуска: подробный отчёт + JSON, права 0600, хранятся последние 20 |
-| `internal/paths` | Каталоги конфига, данных и логов по ОС (XDG, `%LOCALAPPDATA%`, `~/Library/…`) |
+| `cmd/cii` | CLI: flag parsing, subcommands, report assembly; a run session with partial results (`session.go`) and a live screen in the terminal's alternate buffer (`screen.go`), on Windows with ANSI sequence processing turned on |
+| `internal/netx` | `Policy` (per-module allowlist, exact hosts and `*.suffix`), `Net` (HTTP client with a guard on every request and redirect), IP family selection, binding to an address or interface, proxies |
+| `internal/ledger` | Connection ledger: module, purpose, host, protocol, number of requests, errors and blocks |
+| `internal/ipdetect` | Public addresses: interfaces, then echo services in order (formats `plain`, `trace`, `json:field`), checking the family of the answer |
+| `internal/geodb` | Lookup in local `.mmdb` files (the GeoIP2/DB-IP and IPinfo Lite schemas are reduced to one `Record`), attribution by licence |
+| `internal/datasrc` | Database registry (ID, licence, hosts, whether a key is needed), download with an mmdb format check, atomic file replacement, `manifest.json` with sha256 |
+| `internal/probe` | Shared check engine: `Check` (requests, tier A/B, user key, evaluation function), running with limited concurrency through `netx`, data extraction (JSON path, regular expressions, headers), `Select` and policy rules |
+| `internal/region` | Catalogue of region checks and a verdict with equal weight per group. The list is in [REGION_CHECKS.md](REGION_CHECKS.md) |
+| `internal/services` | Catalogue of service availability checks. The list is in [SERVICE_CHECKS.md](SERVICE_CHECKS.md) |
+| `internal/risk` | Address reputation (keyless proxycheck.io plus paid databases with the user's key), DNSBL under fair-use rules through `netx.LookupHost`, SMTP probe through `netx.Dial`, offline lists of Tor and clouds with their own manifest. The list is in [RISK_CHECKS.md](RISK_CHECKS.md) |
+| `internal/censor` | `cii censor`: own DNS over UDP/DoH/DoT, tampering detector, web checks with `httptrace` phases, Telegram MTProto handshake, all through `netx`. The list is in [CENSOR_CHECKS.md](CENSOR_CHECKS.md) |
+| `internal/route` | `cii route` and `--route`: ICMP tracing with parallel TTLs (needs root or `CAP_NET_RAW`), TCP connect time as a fallback, hop ASNs from the local database, verdicts by latency and transit AS. Described in [ROUTE.md](ROUTE.md) |
+| `internal/bench` | `cii bench`: system information from `/proc` and `/sys`, disk test with direct I/O, CPU test, speed through Cloudflare, own iperf3 client; installed iperf3 and fio behind a flag. Described in [BENCH.md](BENCH.md) |
+| `internal/clientids` | All third-party client identifiers needed by tier B checks, in one place |
+| `internal/refdata` | Embedded reference data: country names (CLDR) and IATA → country (OurAirports); generated by `go generate ./internal/refdata` |
+| `internal/config` | Optional `config.yaml`: own keys, own list of echo services, default set of databases |
+| `internal/report` | The main run's frame in one, two or three columns depending on window width (`screen.go`, `profile.go`), compact output of `lookup`, `censor` and `bench` (`compact.go`), detailed tables for `--debug` and the log (`probes.go`, `report.go`), JSON, address masking, plan, ledger; alignment by visible width with colour taken into account (`grid.go`) |
+| `internal/runlog` | Local log of every run: detailed report + JSON, mode 0600, the last 20 are kept |
+| `internal/paths` | Config, data and log directories per OS (XDG, `%LOCALAPPDATA%`, `~/Library/…`) |
 
-## Поток выполнения `cii`
+## How `cii` runs
 
-1. Загрузить конфиг (если есть) и собрать политику из правил модулей.
-2. При `--plan` — напечатать правила и выйти.
-3. Открыть все `.mmdb` из каталога данных.
-4. Для каждого семейства (IPv4, IPv6): определить адрес, найти записи во всех базах.
-5. Для каждого найденного адреса — проверки региона и сервисов (только выбранные группы, см. `--only` и `--skip`; не с `--offline`; уровень B — только с `--extended`); локальные базы участвуют в вердикте как мнения группы GeoIP.
-6. Приложить журнал соединений и вывести отчёт.
+1. Load the config, if any, and build the policy from the modules' rules.
+2. With `--plan`, print the rules and exit.
+3. Open every `.mmdb` in the data directory.
+4. For each family (IPv4, IPv6): detect the address and find records in all databases.
+5. For each address found, run region and service checks (only the selected groups, see `--only` and `--skip`; not with `--offline`; tier B only with `--extended`); local databases take part in the verdict as opinions of the GeoIP group.
+6. Attach the connection ledger and print the report.
 
-## Отчёт (`--json`, схема `cii.report/v1`)
+## Report (`--json`, schema `cii.report/v1`)
 
-| Поле | Содержимое |
+| Field | Content |
 |---|---|
-| `schema`, `tool`, `generated_at`, `mode` | метаданные (`mode`: `online`, `offline`, `lookup`) |
-| `ipv4`, `ipv6` | `address`, `source` (`echo:<провайдеры через +>`, согласившиеся с адресом, или `interface`), `interface[]`, `disagree[]` (echo-сервисы, назвавшие другой адрес), `error`, `geo[]`, `region` |
-| `region` | `verdict[]` (одна страна или несколько при равенстве), `results[]`, `attention[]` |
-| `services` | список результатов |
-| результат проверки | `group`, `service`, `status` (`ok`, `yes`, `no`, `partial`, `unknown`, `ipblock`, `error`), `country`, `iata`, `node`, `reason`, `extended` |
-| `results[]` | то же для `cii lookup`, плюс `query` |
+| `schema`, `tool`, `generated_at`, `mode` | metadata (`mode`: `online`, `offline`, `lookup`) |
+| `ipv4`, `ipv6` | `address`, `source` (`echo:<providers joined with +>` that agreed on the address, or `interface`), `interface[]`, `disagree[]` (echo services that named another address), `error`, `geo[]`, `region` |
+| `region` | `verdict[]` (one country, or several on a tie), `results[]`, `attention[]` |
+| `services` | list of results |
+| check result | `group`, `service`, `status` (`ok`, `yes`, `no`, `partial`, `unknown`, `ipblock`, `error`), `country`, `iata`, `node`, `reason`, `extended` |
+| `results[]` | the same for `cii lookup`, plus `query` |
 | `geo[]` | `source`, `network`, `country`, `country_name`, `registered_country`, `continent`, `region`, `city`, `latitude`, `longitude`, `asn`, `as_org`, `as_domain` |
-| `data[]` | использованные базы: `id`, `type`, `built` |
-| `attribution[]` | строки атрибуции, которых требуют лицензии баз |
-| `network[]` | журнал соединений; для DNS-запросов и сырых соединений по правилу с маской в `host` записывается сама маска (`*.zen.spamhaus.org`), а не запрошенное имя: в DNSBL-запросе оно содержит проверяемый адрес |
-| `masked` | отчёт замаскирован (`--mask`): адреса, подсети, номера и владельцы AS, PTR заменены на `•••` |
+| `data[]` | databases used: `id`, `type`, `built` |
+| `attribution[]` | attribution lines required by the databases' licences |
+| `network[]` | connection ledger; for DNS queries and raw connections under a wildcard rule, `host` holds the wildcard itself (`*.zen.spamhaus.org`) rather than the name queried: in a DNSBL query that name contains the address being checked |
+| `masked` | the report is masked (`--mask`): addresses, subnets, AS numbers and holders, and PTR are replaced with `•••` |
 
-## Будущие модули
+## Future modules
 
-Каждый модуль объявляет свои правила политики, работает через `netx` и добавляет раздел в отчёт.
+Every module declares its policy rules, works through `netx` and adds a section to the report.
 
-| Модуль | Источник идей | Суть |
+| Module | Source of ideas | What it is about |
 |---|---|---|
-| `services` | RegionRestrictionCheck, IPQuality, ipregion | доступность стримингов, ИИ-сервисов, CDN по регионам; декларативный каталог (YAML) + Go для сложных случаев, уровни A/B |
-| `bench` | YABS, bench.sh, russian-iperf3-servers | iperf3 (свой клиент), скорость через Cloudflare, сведения о системе, диск, CPU |
+| `services` | RegionRestrictionCheck, IPQuality, ipregion | availability of streaming, AI services and CDNs by region; a declarative catalogue (YAML) plus Go for complex cases, tiers A/B |
+| `bench` | YABS, bench.sh, russian-iperf3-servers | iperf3 (own client), speed through Cloudflare, system information, disk, CPU |

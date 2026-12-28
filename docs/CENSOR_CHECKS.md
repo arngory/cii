@@ -1,8 +1,8 @@
-# Проверки цензуры: `cii censor`
+# Censorship checks: `cii censor`
 
-[English version](en/CENSOR_CHECKS.md)
+[Русская версия](CENSOR_CHECKS.ru.md)
 
-Порт [vernette/censorcheck](https://github.com/vernette/censorcheck) (MIT) на Go внутри общей сетевой политики cii. Модуль отвечает не на вопрос «где мой адрес», а «что с этой точки блокируют». Обычный запуск `cii` проверяет режимы `dns`, `telegram` и `portal` (секунды), `cii --extended` добавляет `dpi` и `geoblock`, `--no-censor` и `--quick` отключают проверки; на экране это панель «Censorship» со счётчиками и находками. `cii censor` — только цензура, со всеми режимами, полной сеткой и своими списками. `--plan` показывает все адреса, к которым проверки могут обратиться.
+A port of [vernette/censorcheck](https://github.com/vernette/censorcheck) (MIT) to Go inside cii's common network policy. The module answers not the question "where is my address" but "what is being blocked from this vantage point". A normal `cii` run checks the `dns`, `telegram` and `portal` modes (seconds), `cii --extended` adds `dpi` and `geoblock`, `--no-censor` and `--quick` disable the checks; on screen this is the "Censorship" panel with counters and findings. `cii censor` is censorship only, with all modes, the full grid and custom lists. `--plan` shows all addresses that the checks may contact.
 
 ```bash
 cii censor
@@ -16,150 +16,150 @@ cii censor --mode dns,telegram
 cii censor --domains my-list.txt --protocol https
 ```
 
-Режимы (`--mode`, через запятую, по умолчанию `all`): `dns`, `dpi`, `geoblock`, `telegram` (`tg`), `portal`, `transport`. В основном запуске `cii` без `--extended` выполняются `dns`, `telegram`, `portal` и `transport`, с `--extended` — все. Флаги `--domains FILE` и `--domain HOST` заменяют встроенные списки своими; `--protocol` — `http`, `https` или `both` (другое значение — ошибка); `--retries N` — дополнительные попытки на цель (по умолчанию 0: одна попытка). Общие флаги cii (`-4`/`-6`, `--iface`, `--source`, `--timeout`, `--json`, `--debug`, `--mask`) работают как обычно.
+Modes (`--mode`, comma-separated, default `all`): `dns`, `dpi`, `geoblock`, `telegram` (`tg`), `portal`, `transport`. In the main `cii` run without `--extended`, `dns`, `telegram`, `portal` and `transport` are run; with `--extended` — all of them. The `--domains FILE` and `--domain HOST` flags replace the built-in lists with your own; `--protocol` is `http`, `https` or `both` (any other value is an error); `--retries N` is the number of extra attempts per target (default 0: one attempt). The common cii flags (`-4`/`-6`, `--iface`, `--source`, `--timeout`, `--json`, `--debug`, `--mask`) work as usual.
 
 ## DNS
 
-Для каждого из 12 резолверов (Cloudflare, Google, Quad9, AdGuard, NextDNS, Яндекс — по два адреса) запрашивается `rutracker.org` тремя транспортами. У каждого резолвера есть IPv4- и IPv6-адрес; с `-6` используются вторые, а запрашивается запись AAAA. Для Telegram с `-6` берутся IPv6-адреса дата-центров (по одному на DC):
+For each of the 12 resolvers (Cloudflare, Google, Quad9, AdGuard, NextDNS, Yandex — two addresses each), `rutracker.org` is queried over three transports. Each resolver has an IPv4 and an IPv6 address; with `-6` the latter are used and the AAAA record is queried. For Telegram with `-6`, the IPv6 addresses of the data centres are used (one per DC):
 
-| Транспорт | Как | Статусы |
+| Transport | How | Statuses |
 |---|---|---|
-| UDP/53 | собственный DNS-пакет через `netx.Dial("udp")`, ID ответа сверяется с запросом | ответ получен → `yes`; таймаут/отказ → `no` |
-| DoH | `POST https://…/dns-query` с `application/dns-message` через `netx.HTTPClient` | адрес в ответе → `yes`; HTTP-ошибка или пустой ответ → `?`; недоступность → `no` |
-| DoT | TLS на 853 с проверкой сертификата по системным корням | как DoH; неверный сертификат → `?` с деталью |
+| UDP/53 | cii's own DNS packet via `netx.Dial("udp")`, the response ID is checked against the query | response received → `yes`; timeout/refusal → `no` |
+| DoH | `POST https://…/dns-query` with `application/dns-message` via `netx.HTTPClient` | an address in the response → `yes`; HTTP error or empty response → `?`; unreachable → `no` |
+| DoT | TLS on 853 with the certificate verified against the system roots | as DoH; an invalid certificate → `?` with a detail |
 
-**Подмена DNS.** Первый доступный DoH (или DoT) становится эталоном. Для доменов `rutracker.org`, `linkedin.com`, `flibusta.is` эталонный ответ сравнивается с ответами тех же 12 резолверов по обычному UDP: совпадение хотя бы одного адреса — `clean`; `NXDOMAIN` или адреса без пересечения — `spoofed`; приватный/локальный адрес в ответе помечается как «bogus». Как и в censorcheck, проверка останавливается на первом домене, где найдена подмена, и отдельной строкой «DNS hijacking» даёт итог. Без доступного DoH/DoT итог — `?`.
+**DNS spoofing.** The first available DoH (or DoT) becomes the reference. For the domains `rutracker.org`, `linkedin.com`, `flibusta.is` the reference answer is compared with the answers of the same 12 resolvers over plain UDP: a match of at least one address — `clean`; `NXDOMAIN` or addresses with no overlap — `spoofed`; a private/local address in the answer is marked as "bogus". As in censorcheck, the check stops at the first domain where spoofing is found and gives the result in a separate "DNS hijacking" line. Without an available DoH/DoT the result is `?`.
 
-Строки в выводе: `Имя IP` (UDP), `Имя IP DoH`, `Имя IP DoT`, затем `DNS hijacking` и по строке на резолвер с результатом сравнения.
+Lines in the output: `Name IP` (UDP), `Name IP DoH`, `Name IP DoT`, then `DNS hijacking` and one line per resolver with the result of the comparison.
 
-**Перехват 53-го порта.** Сверка с DoH ловит только поддельные ответы. Прозрачное перенаправление 53-го порта на чужой резолвер, который отвечает правильно, она не видит. Для него есть две отдельные проверки (идея из [remnawave/geocheck](https://github.com/remnawave/geocheck)):
+**Port 53 interception.** The comparison with DoH catches only forged answers. It does not see transparent redirection of port 53 to someone else's resolver that answers correctly. For that there are two separate checks (the idea comes from [remnawave/geocheck](https://github.com/remnawave/geocheck)):
 
-- `Port 53 interception (OpenDNS)` — TXT-запрос `which.opendns.com` к 208.67.222.222 (по IPv6 — 2620:119:35::35). Настоящий резолвер OpenDNS отвечает именем своего сервера. Любой другой резолвер получает запись от авторитетных серверов, а там написано «I am not an OpenDNS resolver». Такой ответ значит, что запрос перехватили по пути: `✗`.
-- `Port 53 interception (Google)` — запрос класса CHAOS `id.server` к 8.8.8.8 (по IPv6 — 2001:4860:4860::8888). Google такие запросы не поддерживает. Любой TXT-ответ пришёл не от Google: `✗`.
+- `Port 53 interception (OpenDNS)` — a TXT query for `which.opendns.com` to 208.67.222.222 (over IPv6 — 2620:119:35::35). A genuine OpenDNS resolver answers with the name of its server. Any other resolver gets the record from the authoritative servers, and that record says "I am not an OpenDNS resolver". Such an answer means that the query was intercepted on the way: `✗`.
+- `Port 53 interception (Google)` — a CHAOS-class query for `id.server` to 8.8.8.8 (over IPv6 — 2001:4860:4860::8888). Google does not support such queries. Any TXT answer did not come from Google: `✗`.
 
-Нет ответа или тайм-аут — `?`: недоступность ещё не перехват. При прокси обе проверки не выполняются, как и весь обычный DNS.
+No answer or a timeout — `?`: unreachability is not yet interception. With a proxy neither check is run, like all plain DNS.
 
-**Выход DNS.** Через какой резолвер ваши запросы на самом деле уходят в интернет: адрес в настройках системы (роутер, 127.0.0.53) этого не показывает. Системному резолверу задаются два имени, авторитетные серверы которых отвечают адресом того, кто их спросил:
+**DNS exit.** Which resolver your queries really leave to the internet through: the address in the system settings (the router, 127.0.0.53) does not show that. The system resolver is asked for two names whose authoritative servers answer with the address of whoever asked them:
 
-- `Resolver exit (Akamai)` — A-запись `whoami.akamai.net`;
-- `Resolver exit (Google)` — TXT-запись `o-o.myaddr.l.google.com`; если резолвер передаёт дальше подсеть клиента (EDNS Client Subnet), Google возвращает и её, и в причине появляется «ECS».
+- `Resolver exit (Akamai)` — the A record of `whoami.akamai.net`;
+- `Resolver exit (Google)` — the TXT record of `o-o.myaddr.l.google.com`; if the resolver passes the client subnet on (EDNS Client Subnet), Google returns it too, and "ECS" appears in the reason.
 
-Страна и сеть найденного адреса берутся из локальных баз, без обращений к сервисам. На экране это строка «Выход DNS» в панели цензуры, подробности — в `--debug`. Сам отчёт оценок не даёт; `cii analyze` отмечает, если резолвер находится не в той стране, что адрес: за VPN или прокси это утечка DNS, без них — просто резолвер за границей. Адрес из 198.18.0.0/15 значит, что ответил локальный fake-IP резолвер: `?`. При прокси проверка не выполняется: имена разрешает прокси. `--mask` скрывает адрес и сеть резолвера, страна остаётся.
+The country and network of the address found come from the local databases, without asking services. On screen this is the "DNS exit" line in the censorship panel; details are in `--debug`. The report itself gives no judgement; `cii analyze` notes when the resolver is in a different country from the address: behind a VPN or proxy this is a DNS leak, without one it is just a resolver abroad. An address from 198.18.0.0/15 means a local fake-IP resolver answered: `?`. With a proxy the check is not run: the proxy resolves names. `--mask` hides the resolver's address and network; the country stays.
 
 ## Local
 
-Две проверки без обращений в сеть. Они показывают, что результаты других проверок описывают не прямое подключение:
+Two checks that make no network requests. They show that the results of the other checks describe something other than a direct connection:
 
-- `Default route` — через какой интерфейс ядро отправило бы трафик в интернет. Чтобы это узнать, создаётся UDP-сокет к документационному адресу 192.0.2.1 (2001:db8::1 для IPv6): пакетов при этом не уходит. Point-to-point интерфейс или имя `tun*`, `utun*`, `tap*`, `ppp*`, `wg*`, `ipsec*`, `gpd*`, `nordlynx*`, `tailscale*`, `zt*` — `partial`: трафик идёт через туннель, и результаты описывают его выход. Если задан `--source` или `--iface`, строка называется `Source interface` и проверяет интерфейс этого адреса. При прокси — `?`: путь начинается у прокси, а не у этой машины.
-- `Default route (IPv6)` (или `(IPv4)`) — то же для второго стека, если у него найден адрес. Нет маршрута по умолчанию — `✗`: по этому стеку доступны только сети, у которых есть свой маршрут; так бывает, когда адрес назначен, а шлюза нет, или туннель отдаёт маршруты только к части сетей.
-- `System resolver` — адреса `nameserver` из `/etc/resolv.conf`. Адрес из 198.18.0.0/15 (диапазон для бенчмарков, в реальных сетях не встречается) — `partial`: DNS отвечает локальный прокси в режиме fake-IP, как у Clash или sing-box. Если файла нет (Windows), строка не выводится.
+- `Default route` — the interface through which the kernel would send traffic to the internet. To find this out, a UDP socket is created to the documentation address 192.0.2.1 (2001:db8::1 for IPv6): no packets leave in the process. A point-to-point interface or a name `tun*`, `utun*`, `tap*`, `ppp*`, `wg*`, `ipsec*`, `gpd*`, `nordlynx*`, `tailscale*`, `zt*` — `partial`: traffic goes through a tunnel, and the results describe its exit. If `--source` or `--iface` is set, the line is called `Source interface` and checks the interface of that address. With a proxy — `?`: the path starts at the proxy, not at this machine.
+- `Default route (IPv6)` (or `(IPv4)`) — the same for the second stack when it has an address. No default route — `✗`: only networks with a route of their own are reachable over that stack; this happens when an address is assigned but there is no gateway, or a tunnel hands out routes to some networks only.
+- `System resolver` — the `nameserver` addresses from `/etc/resolv.conf`. An address from 198.18.0.0/15 (a range for benchmarks, not found in real networks) — `partial`: DNS is answered by a local proxy in fake-IP mode, as in Clash or sing-box. If the file does not exist (Windows), the line is not printed.
 
 
 ## Portal
 
-Проверки связи, по которым операционные системы определяют, есть ли интернет и нет ли captive-портала (идея и эталоны из [remnawave/geocheck](https://github.com/remnawave/geocheck)). Каждый адрес отвечает заранее известным кодом и телом. Ответ сверяется с эталоном, редиректы не выполняются:
+The connectivity checks that operating systems use to determine whether there is internet access and whether there is a captive portal (the idea and the references come from [remnawave/geocheck](https://github.com/remnawave/geocheck)). Each address answers with a code and a body known in advance. The response is compared with the reference; redirects are not followed:
 
-| Строка | Адрес | Эталон |
+| Line | Address | Reference |
 |---|---|---|
-| Google, Google HTTPS | `connectivitycheck.gstatic.com/generate_204` по HTTP и HTTPS | 204, пустое тело |
-| Cloudflare, Cloudflare HTTPS | `cp.cloudflare.com/generate_204` по HTTP и HTTPS | 204 |
+| Google, Google HTTPS | `connectivitycheck.gstatic.com/generate_204` over HTTP and HTTPS | 204, empty body |
+| Cloudflare, Cloudflare HTTPS | `cp.cloudflare.com/generate_204` over HTTP and HTTPS | 204 |
 | Apple | `http://captive.apple.com/hotspot-detect.html` | 200, `<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>` |
 | Microsoft NCSI | `http://www.msftconnecttest.com/connecttest.txt` | 200, `Microsoft Connect Test` |
 | Microsoft Edge | `http://edge-http.microsoft.com/captiveportal/generate_204` | 204 |
 | Firefox | `http://detectportal.firefox.com/success.txt` | 200, `success` |
 | Ubuntu | `http://connectivity-check.ubuntu.com/` | 204 |
-| Arch Linux | `http://ping.archlinux.org/` | 200, фраза о проверке связи |
+| Arch Linux | `http://ping.archlinux.org/` | 200, a phrase about the connectivity check |
 
-Адреса принадлежат разным сетям (Google, Cloudflare, Apple, Akamai, Microsoft, Fastly, Canonical, Hetzner), поэтому сбой одного CDN не выглядит как проблема всей сети. Тело сравнивается без учёта пробелов по краям.
+The addresses belong to different networks (Google, Cloudflare, Apple, Akamai, Microsoft, Fastly, Canonical, Hetzner), so a failure of one CDN does not look like a problem of the whole network. The body is compared ignoring leading and trailing whitespace.
 
-Вердикты:
-- совпало — `✓`;
-- редирект 3xx — `✗` «captive portal or filter page», с хостом, куда ведёт редирект;
-- 200 вместо 204 — `✗`: ответ переписал прокси;
-- другой код или другое тело — `✗` с началом полученного тела;
-- неверный сертификат на HTTPS — `✗` «TLS interception»;
-- 5xx и сетевые ошибки — `?` или `✗` по типу ошибки, как в DPI.
+Verdicts:
+- a match — `✓`;
+- a 3xx redirect — `✗` "captive portal or filter page", with the host the redirect leads to;
+- 200 instead of 204 — `✗`: the response was rewritten by a proxy;
+- another code or another body — `✗` with the beginning of the received body;
+- an invalid certificate on HTTPS — `✗` "TLS interception";
+- 5xx and network errors — `?` or `✗` depending on the type of error, as in DPI.
 
-Если HTTP-проверки не проходят, а HTTPS-пара совпадает, путь переписывает незашифрованный HTTP. Если не проходит HTTPS, а HTTP совпадает, это признак перехвата TLS. При прокси (`--proxy`) проверяется путь от прокси, а не от этой машины.
+If the HTTP checks fail while the HTTPS pair matches, the path rewrites unencrypted HTTP. If it is HTTPS that fails while HTTP matches, this is a sign of TLS interception. With a proxy (`--proxy`), the path from the proxy is checked, not the path from this machine.
 
-## DPI и геоблокировки
+## DPI and geoblocking
 
-Списки доменов перенесены из censorcheck (Copilot — по новому адресу `copilot.com`, на который перенаправляет `copilot.microsoft.com`): 18 «DPI» (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) и 10 «geoblock» (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). Для каждого домена делается `GET` по HTTP (без перехода) и HTTPS (с переходами внутри того же сайта) с честным User-Agent.
+The domain lists are carried over from censorcheck (Copilot at its new address `copilot.com`, which `copilot.microsoft.com` redirects to): 18 "DPI" (YouTube, Discord, Instagram, Facebook, X, LinkedIn, rutracker, DigitalOcean, Amnezia, Outline, Mailfence, Flibusta, rezka, `api.telegram.org`, Google Play, GitHub…) and 10 "geoblock" (Spotify, Netflix, Patreon, Swagger, Snyk, MongoDB, Autodesk, Graylog, Redis, Copilot). For each domain a `GET` is made over HTTP (without following redirects) and over HTTPS (following redirects within the same site) with an honest User-Agent.
 
-Классификация:
+Classification:
 
-| Результат | Условие |
+| Result | Condition |
 |---|---|
-| `yes` available | 2xx, или редирект внутри того же сайта |
-| `no` redirected to block page | редирект на известные страницы блокировок (`warning.rt.ru`, `zapret-info.gov.ru`, `*.rkn.gov.ru`), на приватный адрес или на хост с маркерами `block`, `zapret`, `warning`, `forbidden`, `restrict`, `censor`, `rkn` |
-| `no` denied / legal | 403 или 451 |
-| `no` TLS handshake … (likely DPI) | обрыв или таймаут на этапе TLS — характерный почерк DPI |
-| `no` blocked by SNI | TLS оборвался, но тот же адрес отвечает на рукопожатие без имени сервера: блокировка смотрит на имя (SNI), а не на адрес |
-| `no` blocked by Host header | HTTP оборвался после запроса, но тот же адрес отвечает на запрос, где в `Host` стоит сам адрес: блокировка смотрит на заголовок `Host` |
-| `no` invalid certificate | подмена сертификата (MITM или заглушка) |
-| `no` blocked by port | соединение на порт не установилось |
-| `⊘` blocked by IP | недоступны и 80, и 443 — адрес, вероятно, в чёрном списке |
-| `?` | редирект на чужой сайт, другой код ответа, домен не разрешился |
+| `yes` available | 2xx, or a redirect within the same site |
+| `no` redirected to block page | a redirect to known block pages (`warning.rt.ru`, `zapret-info.gov.ru`, `*.rkn.gov.ru`), to a private address or to a host with the markers `block`, `zapret`, `warning`, `forbidden`, `restrict`, `censor`, `rkn` |
+| `no` denied / legal | 403 or 451 |
+| `no` TLS handshake … (likely DPI) | a drop or a timeout at the TLS stage — the characteristic signature of DPI |
+| `no` blocked by SNI | TLS broke off, but the same address answers a handshake without the server name: the block looks at the name (SNI), not the address |
+| `no` blocked by Host header | HTTP broke off after the request, but the same address answers a request whose `Host` is the address itself: the block looks at the `Host` header |
+| `no` invalid certificate | certificate substitution (MITM or a stub page) |
+| `no` blocked by port | the connection to the port was not established |
+| `⊘` blocked by IP | both 80 and 443 are unreachable — the address is probably on a blocklist |
+| `?` | a redirect to a different site, another response code, the domain did not resolve |
 
-Фаза, на которой оборвался запрос, определяется через `httptrace`, а не по тексту ошибки.
+The phase at which the request broke off is determined via `httptrace`, not from the error text.
 
-Контрольные запросы без имени отправляются, только когда основной запрос уже оборвался, и только на адрес, полученный для этого же домена; если оборвалось соединение с поддоменом после перенаправления, контрольного запроса нет. В TLS-рукопожатии расширение SNI просто отсутствует, в HTTP-запросе в `Host` стоит сам адрес; чужое имя нигде не подставляется, данные после рукопожатия не передаются. Если адрес не отвечает и без имени, в причине это сказано: тогда блокировка по адресу или порту, либо сервер сам требует имя. При прокси контрольные запросы не выполняются.
+The control requests without the name are sent only after the main request has already broken off, and only to the address obtained for that same domain; if the connection that broke off was to a subdomain after a redirect, there is no control request. The TLS handshake simply carries no SNI extension, and the HTTP request has the address itself in `Host`; no other site's name is put anywhere, and no data follows the handshake. If the address does not answer without the name either, the reason says so: the block is then by address or port, or the server itself requires the name. With a proxy the control requests are not run.
 
 ## Transport
 
-Режим `transport` показывает, что происходит с UDP: без него не работают звонки, WireGuard, QUIC и прямые соединения между узлами.
+The `transport` mode shows what happens to UDP: without it calls, WireGuard, QUIC and peer-to-peer connections do not work.
 
-| Проверка | Как |
+| Check | How |
 |---|---|
-| `NAT (STUN)` | запрос STUN Binding (RFC 5389) с одного локального порта к `stun.cloudflare.com:3478` и `stun.l.google.com:19302`; серверы отвечают, с какого адреса и порта пришёл запрос |
-| `QUIC www.google.com`, `QUIC www.cloudflare.com` | рукопожатие QUIC v1 на UDP 443 с ALPN `h3` и обычной проверкой сертификата; после рукопожатия соединение закрывается, запросов HTTP/3 нет |
-| `Path MTU` | эхо-запросы ICMP к `1.1.1.1` (для IPv6 — `2606:4700:4700::1111`) с запретом фрагментации. Сначала набор типичных размеров от MTU интерфейса (не больше 1500) до 576 (для IPv6 — 1280), затем поиск между самым большим прошедшим и самым маленьким непрошедшим размером; каждый размер уходит дважды, первый непрошедший перепроверяется ещё раз. Не больше шести раундов и 120 пакетов; ожидание ответа — по измеренному времени ответа, не дольше 2 с |
+| `NAT (STUN)` | a STUN Binding request (RFC 5389) from one local port to `stun.cloudflare.com:3478` and `stun.l.google.com:19302`; the servers answer with the address and port the request came from |
+| `QUIC www.google.com`, `QUIC www.cloudflare.com` | a QUIC v1 handshake on UDP 443 with ALPN `h3` and the usual certificate check; after the handshake the connection is closed, there are no HTTP/3 requests |
+| `Path MTU` | ICMP echo requests to `1.1.1.1` (for IPv6, `2606:4700:4700::1111`) with fragmentation forbidden. First a set of common sizes from the interface MTU (no more than 1500) down to 576 (for IPv6, 1280), then a search between the largest size that got through and the smallest that did not; every size is sent twice, and the first size that failed is tried once more. At most six rounds and 120 packets; the wait for answers follows the measured round trip, no longer than 2 s |
 
-| Результат NAT | Значение |
+| NAT result | Meaning |
 |---|---|
-| `yes` no NAT | локальный адрес совпал с внешним |
-| `yes` one mapping for every destination | оба сервера увидели один и тот же адрес и порт: прямые соединения возможны |
-| `partial` symmetric NAT | серверы увидели разные порты: для каждого адресата своё отображение, прямым соединениям нужен ретранслятор |
-| `yes` mapping type is unknown | ответил один сервер, сравнить не с чем |
-| `no` | не ответил ни один: UDP заблокирован или фильтруется |
-| `?` | ни одному серверу запрос не ушёл (имя не разрешилось, запуск прерван): о UDP это ничего не говорит |
+| `yes` no NAT | the local address matched the external one |
+| `yes` one mapping for every destination | both servers saw the same address and port: peer-to-peer connections are possible |
+| `partial` symmetric NAT | the servers saw different ports: each destination gets its own mapping, peer-to-peer connections need a relay |
+| `yes` mapping type is unknown | one server answered, there is nothing to compare with |
+| `no` | none answered: UDP is blocked or filtered |
+| `?` | no request went to any server (the name did not resolve, the run was interrupted): this says nothing about UDP |
 
-Пометка `carrier-grade NAT` добавляется, когда локальный адрес из 100.64.0.0/10. NAT оператора за домашним роутером так не виден: у машины локальный адрес роутера. В подробностях — локальный и внешний адрес с портом; `--mask` их скрывает.
+The `carrier-grade NAT` note is added when the local address is from 100.64.0.0/10. An operator's NAT behind a home router is not visible this way: the machine has the router's local address. The details hold the local and the external address with the port; `--mask` hides them.
 
-`QUIC` — `yes`, если рукопожатие прошло; `no` с причиной: нет ответа (UDP 443 закрыт или QUIC фильтруется), сертификат не прошёл проверку, другая ошибка. При прокси режим не выполняется: UDP через HTTP-прокси не ходит.
+`QUIC` is `yes` if the handshake completed; `no` with the reason: no answer (UDP 443 is closed or QUIC is filtered), the certificate failed the check, another error. With a proxy the mode is not run: UDP does not go through an HTTP proxy.
 
-| Результат MTU пути | Значение |
+| Path MTU result | Meaning |
 |---|---|
-| `yes` 1500 bytes | пакеты полного размера проходят |
-| `yes` the MTU of ИНТЕРФЕЙС itself | путь пропускает всё, что отправляет интерфейс; у самого интерфейса MTU меньше 1500 |
-| `yes` … "too big" notice | крупнее не проходят, но маршрутизатор сообщает об этом (ICMP Fragmentation Needed или Packet Too Big, в скобках — названный им MTU): определение MTU пути работает |
-| `partial` black hole | крупнее пропадают без уведомления: определение MTU пути не работает, большие TCP-передачи держатся только на ограничении MSS где-то по пути |
-| `yes` larger packets do not get through | крупнее не проходят; уведомлений этот сокет не видит (см. ниже) |
-| `?` | ни одного эхо-ответа (ICMP фильтруется), нет прав на ICMP, система не поддерживается, действует прокси |
+| `yes` 1500 bytes | full-size packets get through |
+| `yes` the MTU of INTERFACE itself | the path carries everything the interface sends; the interface's own MTU is below 1500 |
+| `yes` … "too big" notice | larger packets do not get through, but a router says so (ICMP Fragmentation Needed or Packet Too Big, with the MTU it names in brackets): path MTU discovery works |
+| `partial` black hole | larger packets vanish without a notice: path MTU discovery does not work, large TCP transfers rely only on MSS clamping somewhere on the way |
+| `yes` larger packets do not get through | larger packets do not get through; this socket cannot see notices (see below) |
+| `?` | not a single echo reply (ICMP is filtered), no rights for ICMP, the system is not supported, a proxy is in effect |
 
-Размер — весь IP-пакет вместе с заголовками, как MTU в настройках интерфейса. Если поиск не сошёлся (прерван, ответы терялись), показывается диапазон.
+The size is the whole IP packet with headers, like the MTU in the interface settings. If the search did not converge (interrupted, answers were lost), a range is shown.
 
-Нужен ICMP. Под root или с `CAP_NET_RAW` используется raw-сокет: он видит и уведомления маршрутизаторов, поэтому отличает «чёрную дыру» от уменьшенного MTU, о котором путь сообщает. Без прав используется ping-сокет: на macOS он доступен всегда, на Linux — если группа пользователя входит в `net.ipv4.ping_group_range`; он видит только эхо-ответы, поэтому результат — просто размер. Если нет ни того ни другого, строка `?` с подсказкой. Фрагментация запрещается на Linux через `IP_MTU_DISCOVER`/`IPV6_MTU_DISCOVER` в режиме `PROBE` (MTU пути, запомненный ядром, не мешает пробам), на macOS — через `IP_DONTFRAG`/`IPV6_DONTFRAG`; на других системах, кроме Windows, строка `?` not supported. С `--iface` сокет привязан к интерфейсу, а верхняя граница — его MTU. Проверено на Linux на стенде из трёх сетевых пространств имён: узкое звено 1400 байт с уведомлением и без, MTU интерфейса меньше 1500, raw- и ping-сокет; на macOS на живой сети не проверялось.
+ICMP is needed. As root or with `CAP_NET_RAW` a raw socket is used: it also sees router notices, so it tells a black hole from a smaller MTU that the path reports. Without privileges a ping socket is used: on macOS it is always available, on Linux if the user's group is in `net.ipv4.ping_group_range`; it sees only echo replies, so the result is just the size. If neither is available, the row is `?` with a hint. Over IPv6 on macOS root is needed: the system does not let ordinary users forbid fragmentation there. Fragmentation is forbidden on Linux with `IP_MTU_DISCOVER`/`IPV6_MTU_DISCOVER` in `PROBE` mode (a path MTU the kernel remembers does not get in the way of the probes), on macOS with `IP_DONTFRAG`/`IPV6_DONTFRAG`; on other systems except Windows the row is `?` not supported. With `--iface` the socket is bound to the interface and the upper bound is its MTU. Checked on Linux on a bench of three network namespaces: a 1400-byte bottleneck with and without a notice, an interface MTU below 1500, a raw and a ping socket; not checked on a live network on macOS.
 
-На Windows права администратора не нужны: пробы идут через системный ICMP API (`IcmpSendEcho2Ex`, им пользуется и `ping`) с флагом DF. Отказ «пакет слишком велик» приходит и от маршрутизатора, и от самой системы, если она уже запомнила MTU пути; оба случая показываются как уведомление «too big», размер из него API не отдаёт. Молчание вместо отказа — «чёрная дыра». По IPv6 строка `?`: этот API не умеет запрещать фрагментацию, система дробит большие пробы сама, и результат всегда был бы завышен. С `--iface` используется адрес интерфейса. Запрет фрагментации проверяется в CI на интерфейсе с MTU 1300; на живой сети с узким звеном не проверялось.
+On Windows no administrator rights are needed: the probes go through the system ICMP API (`IcmpSendEcho2Ex`, the one `ping` uses) with the DF flag. A "packet too big" refusal comes either from a router or from the system itself once it has remembered the path MTU; both are shown as a "too big" notice, and the API does not give the size named in it. Silence instead of a refusal is a black hole. Over IPv6 the row is `?`: this API cannot forbid fragmentation, the system splits large probes itself and the result would always be too high. With `--iface` the interface address is used. Not fragmenting is checked in CI on an interface with MTU 1300; it has not been checked on a live network with a bottleneck.
 
-В группе Local рядом с маршрутом по умолчанию показывается `Interface MTU` — MTU интерфейса, через который идёт трафик. Это локальное значение; MTU всего пути — строка `Path MTU` выше.
+In the Local group, next to the default route, `Interface MTU` shows the MTU of the interface the traffic leaves through. This is a local value; the MTU of the whole path is the `Path MTU` row above.
 
 ## Telegram
 
-Для семи адресов пяти дата-центров (DC1–DC5, адреса из censorcheck) выполняется настоящее MTProto-рукопожатие по обфусцированному транспорту official-клиентов: случайный 64-байтный заголовок с запретом сигнатур HTTP/TLS, тег `ee ee ee ee` и номер DC, AES-256-CTR с ключом и IV из заголовка, `req_pq_multi` со случайным nonce, проверка `res_pq` и nonce в расшифрованном ответе. Алгоритм сверен с censorcheck побайтно: тест `TestMTProtoHelloMatchesReference` сравнивает результат с шифротекстом, посчитанным независимо через `openssl`.
+For seven addresses of five data centres (DC1–DC5, addresses from censorcheck) a real MTProto handshake is performed over the obfuscated transport of the official clients: a random 64-byte header with HTTP/TLS signatures disallowed, the tag `ee ee ee ee` and the DC number, AES-256-CTR with the key and IV from the header, `req_pq_multi` with a random nonce, verification of `res_pq` and of the nonce in the decrypted response. The algorithm has been checked against censorcheck byte for byte: the test `TestMTProtoHelloMatchesReference` compares the result with a ciphertext computed independently with `openssl`.
 
-| Результат | Условие |
+| Result | Condition |
 |---|---|
-| `yes` MTProto handshake OK | корректный `res_pq` |
-| `no` TCP connect failed | порт 443 DC недоступен |
-| `no` handshake dropped (likely DPI) | TCP открылся, ответа нет или соединение сброшено |
-| `no` unexpected MTProto reply | ответ есть, но не MTProto (подмена) |
+| `yes` MTProto handshake OK | a correct `res_pq` |
+| `no` TCP connect failed | port 443 of the DC is unreachable |
+| `no` handshake dropped (likely DPI) | TCP opened, there is no response or the connection was reset |
+| `no` unexpected MTProto reply | there is a response, but it is not MTProto (substitution) |
 
-## Отличия от censorcheck
+## Differences from censorcheck
 
-- Все адреса объявлены в сетевой политике и попадают в журнал соединений; свои списки доменов добавляются в политику при запуске.
-- Нет собственной поддержки SOCKS5 для Telegram: при любом прокси (флаг или окружение) «сырые» соединения и UDP/DoT запрещены политикой, и DNS/Telegram-строки показывают `?` с причиной; DPI/geoblock по HTTP работают через прокси.
-- По умолчанию одна попытка на цель (у censorcheck — 2 повтора), чтобы не создавать лишнего трафика; `--retries` возвращает повторы.
-- Классификация с `httptrace` различает обрыв на TLS и на соединении точнее, чем разбор кодов curl.
-- Зависимости curl, dig, jq, column, openssl не нужны — всё в бинарнике.
+- All addresses are declared in the network policy and go into the network ledger; custom domain lists are added to the policy at startup.
+- No SOCKS5 support of its own for Telegram: with any proxy (flag or environment) raw connections and UDP/DoT are forbidden by the policy, and the DNS/Telegram lines show `?` with the reason; DPI/geoblock over HTTP work through the proxy.
+- One attempt per target by default (censorcheck has 2 retries), so as not to create extra traffic; `--retries` brings the retries back.
+- Classification with `httptrace` distinguishes a drop at TLS from a drop at connection more precisely than parsing curl codes.
+- The dependencies curl, dig, jq, column and openssl are not needed — everything is in the binary.

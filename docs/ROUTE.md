@@ -1,32 +1,32 @@
-# Маршруты: `cii route`
+# Routes: `cii route`
 
-[English version](en/ROUTE.md)
+[Русская версия](ROUTE.ru.md)
 
-Модуль показывает, как трафик доходит до крупных сетей: напрямую, через пиринг, через транзит или с крюком. Идея и пороги — из [remnawave/geocheck](https://github.com/remnawave/geocheck), реализация своя.
+The module shows how traffic reaches the major networks: directly, via peering, via transit or with a detour. The idea and the thresholds come from [remnawave/geocheck](https://github.com/remnawave/geocheck); the implementation is cii's own.
 
 ```
-cii route              # только маршруты
-cii route --tcp        # без ICMP: только время TCP-соединения
-cii --route            # маршруты вместе с основным отчётом
+cii route              # routes only
+cii route --tcp        # no ICMP: TCP connect time only
+cii --route            # routes together with the main report
 ```
 
-Флаги: `--tcp` — не трассировать ICMP; `--rounds N` — число раундов ICMP (1–15, по умолчанию 3); `--max-hops N` — максимум хопов (1–31, по умолчанию 24). Работают общие флаги `-4`/`-6`, `--iface`, `--source`, `--timeout`, `--json`, `--debug`, `--mask`, `--plan`, `--svg`.
+Flags: `--tcp` — do not trace with ICMP; `--rounds N` — the number of ICMP rounds (1–15, default 3); `--max-hops N` — the maximum number of hops (1–31, default 24). The common flags `-4`/`-6`, `--iface`, `--source`, `--timeout`, `--json`, `--debug`, `--mask`, `--plan`, `--svg` work.
 
-## Цели
+## Targets
 
-| Группа | Цели и ожидаемая AS |
+| Group | Targets and expected AS |
 |---|---|
 | Google | Google, YouTube (AS15169) |
 | Social | Facebook, Instagram, WhatsApp (AS32934), X (AS13414) |
-| Messaging | Telegram DC2 и DC4 (AS62041), Discord (AS13335) |
+| Messaging | Telegram DC2 and DC4 (AS62041), Discord (AS13335) |
 | CDN | Cloudflare (AS13335), Fastly (AS54113), Akamai, Amazon CloudFront (AS16509) |
 | AI | OpenAI API (AS13335), Claude |
 | Dev | GitHub (AS36459) |
 | DNS | 1.1.1.1 (AS13335), 8.8.8.8 (AS15169), 9.9.9.9 (AS19281) |
 
-Все хосты объявлены в политике модуля `route` (`cii route --plan`). Имена разрешаются системным резолвером через netx.
+All hosts are declared in the policy of the `route` module (`cii route --plan`). Names are resolved by the system resolver through netx.
 
-**Свои цели.** `--targets СПИСОК` заменяет встроенный список, а с плюсом в начале (`--targets +…`) дополняет его. Запись — `[имя=]хост[@asn]`, через запятую: `cii route --targets +home=vps.example.org@64500,192.0.2.9`. Хост — имя или IP-адрес, `@asn` — ожидаемая AS (необязательно). То же можно записать в конфиге, тогда цели добавляются и к `cii --route`:
+**Your own targets.** `--targets LIST` replaces the built-in list, and with a leading plus (`--targets +…`) extends it. An entry is `[name=]host[@asn]`, comma-separated: `cii route --targets +home=vps.example.org@64500,192.0.2.9`. The host is a name or an IP address, `@asn` is the expected AS (optional). The same can go into the config, and then the targets are added to `cii --route` as well:
 
 ```yaml
 route:
@@ -34,38 +34,38 @@ route:
     - home=vps.example.org@64500
 ```
 
-Свои цели попадают в группу `Custom` и считаются целями с одной площадкой. Всего целей не больше 64. С `--mask` хост своей цели скрывается и в отчёте, и в журнале соединений; имя, которое вы дали сами, остаётся, а цель без имени называется `target N`.
+Own targets go into the `Custom` group and count as single-location targets. There can be at most 64 targets in total. With `--mask` the host of an own target is hidden both in the report and in the network ledger; a name you gave yourself stays, and a target without a name is called `target N`.
 
-## Как измеряется
+## How it is measured
 
-**ICMP.** Если есть права на сырой сокет (root или `CAP_NET_RAW`), cii отправляет эхо-запросы сразу со всеми TTL от 1 до `--max-hops` ко всем целям, несколько раундов. Ответы «TTL exceeded» дают хопы, эхо-ответ — расстояние до цели. Для каждого хопа берётся минимальное время по раундам. Отправка к цели прекращается на TTL, на котором она ответила.
+**ICMP.** If raw socket privileges are available (root or `CAP_NET_RAW`), cii sends echo requests with all TTLs from 1 to `--max-hops` at once to all targets, in several rounds. "TTL exceeded" replies give the hops, the echo reply gives the distance to the target. For each hop the minimum time across the rounds is taken. Sending to a target stops at the TTL at which it replied.
 
-**TCP.** Цели, которые не ответили на ICMP (многие CDN молчат), и все цели без прав на сырой сокет замеряются временем TCP-соединения с портом 443: четыре попытки с паузой 50 мс, берётся минимум. Хопов в этом случае нет.
+**TCP.** Targets that did not answer ICMP (many CDNs stay silent), and all targets when there are no raw socket privileges, are measured by the time of a TCP connection to port 443: four attempts with a 50 ms pause, the minimum is taken. There are no hops in this case.
 
-**IPv6.** С `-6` трассировка идёт по ICMPv6 тем же способом. У целей, заданных IPv4-адресом (резолверы, Telegram), для этого записаны их IPv6-адреса.
+**IPv6.** With `-6` tracing runs over ICMPv6 in the same way. Targets given as IPv4 addresses (resolvers, Telegram) have their IPv6 addresses recorded for this.
 
-ASN хопов и цели берутся из локальной базы DB-IP ASN Lite (`cii data update`). В сеть за этим cii не ходит. Без базы хопы не подписаны, и транзит не определяется. Собственная AS берётся из основного отчёта, а в `cii route` — из первого публичного хопа.
+The ASNs of the hops and of the target are taken from the local DB-IP ASN Lite database (`cii data update`). cii does not go to the network for this. Without the database the hops are not labelled, and transit is not detected. Your own AS is taken from the main report, and in `cii route` — from the first public hop.
 
-При прокси (`--proxy` или переменные окружения) ICMP и TCP-замеры не выполняются: они ушли бы мимо прокси.
+With a proxy (`--proxy` or environment variables) the ICMP and TCP measurements are not run: they would go past the proxy.
 
-## Вердикты
+## Verdicts
 
-«Быстрейший путь» — минимальная задержка среди целей, а если ответили четыре и больше — вторая по скорости, чтобы один выброс не сдвигал шкалу. Превышение считается от неё.
+The "fastest path" is the minimum latency among the targets, or, if four or more answered, the second fastest, so that a single outlier does not shift the scale. The excess is counted from it.
 
-| Вердикт | Значок | Условие |
+| Verdict | Icon | Condition |
 |---|---|---|
-| `direct` | ✓ | превышение не больше 5 мс |
-| `near` | ✓ | превышение до 25 мс |
-| `distant` | ✓ | цель с одной площадкой (Telegram DC, GitHub) дальше 25 мс: это расстояние, а не проблема маршрута. Для таких целей вердикты `regional` и `detour` не выносятся, скачки задержки не учитываются |
-| `regional` | ◐ | превышение до 60 мс |
-| `transit` | ◐ | на пути до сети цели есть транзитная AS из списка (Cogent, Arelion, Lumen, GTT, NTT, Tata, Hurricane Electric, RETN, TransTelecom и др.), не ваша и не сеть цели |
-| `detour` | ✗ | превышение больше 60 мс или один участок пути добавляет больше 40 мс |
-| `intercepted` | ✗ | ICMP-ответ быстрее 1 мс без промежуточных хопов; или шесть и больше целей из четырёх и больше разных сетей ответили быстрее 2 мс, и при этом трассировка не показала настоящих хопов (три и больше разных адресов на пути) — тогда соединения завершает локальный прокси, туннель или песочница. В хорошо связанном дата-центре все CDN отвечают за 1 мс, но хопы видны, и это правило не срабатывает |
-| `unreachable` | ! | ни ICMP, ни TCP не дали ответа |
-| `absent` | ? | у сервиса нет адреса нужной версии IP: например, с `-6` у GitHub, X и Discord, которые не публикуют AAAA-записи. Это свойство сервиса, а не проблема сети |
+| `direct` | ✓ | an excess of no more than 5 ms |
+| `near` | ✓ | an excess of up to 25 ms |
+| `distant` | ✓ | a target with a single location (Telegram DC, GitHub) further than 25 ms: this is distance, not a route problem. For such targets the `regional` and `detour` verdicts are not given, and latency jumps are not taken into account |
+| `regional` | ◐ | an excess of up to 60 ms |
+| `transit` | ◐ | on the path to the target's network there is a transit AS from the list (Cogent, Arelion, Lumen, GTT, NTT, Tata, Hurricane Electric, RETN, TransTelecom and others), which is neither yours nor the target's network |
+| `detour` | ✗ | an excess of more than 60 ms, or one segment of the path adds more than 40 ms |
+| `intercepted` | ✗ | an ICMP reply faster than 1 ms with no intermediate hops; or six or more targets from four or more different networks answered faster than 2 ms while the trace showed no real hops (three or more different addresses on the path) — in that case the connections are terminated by a local proxy, a tunnel or a sandbox. In a well-connected data centre all CDNs answer within 1 ms, but the hops are visible, and this rule does not fire |
+| `unreachable` | ! | neither ICMP nor TCP gave an answer |
+| `absent` | ? | the service has no address of the required IP version: for example, with `-6`, GitHub, X and Discord, which publish no AAAA records. This is a property of the service, not a network problem |
 
-**Задержки хопов.** Роутеры отвечают на истёкший TTL медленнее, чем пересылают трафик, и ограничивают частоту таких ответов. Поэтому хоп может показать 20 мс, а следующий за ним — 1 мс. Чтобы это не выглядело крюком, скачок считается по «эффективной» задержке: для каждого хопа берётся минимум из его времени и времени всех следующих хопов и самой цели. Пробы отправляются с паузой 0,5 мс, цель за целью: сначала все TTL к одной цели, потом к следующей, и порядок целей сдвигается в каждом раунде. Так один и тот же роутер получает пробу раз в несколько миллисекунд, а не пачку сразу, и реже молчит из-за ограничения частоты ICMP-ответов (у IPv6 оно обязательное). Хоп, который не ответил ни в одном раунде, показывается звёздочкой; на вердикт это не влияет.
+**Hop latencies.** Routers answer an expired TTL more slowly than they forward traffic, and they rate-limit such replies. So a hop may show 20 ms, and the one after it 1 ms. To keep this from looking like a detour, the jump is computed from the "effective" latency: for each hop the minimum of its own time and the times of all the following hops and of the target itself is taken. Probes are sent with a 0.5 ms pause, target by target: first all TTLs to one target, then to the next, and the order of targets shifts in each round. This way the same router receives a probe once every few milliseconds, not a burst at once, and stays silent less often because of ICMP rate limiting (which is mandatory for IPv6). A hop that answered in no round is shown as an asterisk; this does not affect the verdict.
 
-Если ответ пришёл из другой AS, чем ожидается (например, Google из кэша у провайдера), в пояснении пишется «served from ASn …». Если эта AS — ваша собственная, пишется «served from a cache inside your network»: это хороший признак, а не проблема.
+If the reply came from a different AS than expected (for example, Google from a cache at the provider), the explanation says "served from ASn …". If that AS is your own, it says "served from a cache inside your network": this is a good sign, not a problem.
 
-`--debug` печатает по каждой цели адрес, AS, способ замера и список хопов с задержками и AS. В JSON — объект `route` с полями `method`, `floor_ms`, `own_asn`, `note` и `paths[]` (`target`, `addr`, `asn`, `org`, `rtt_ms`, `timing`, `hops[]`, `transit[]`, `jump_ms`, `verdict`, `reason`). С `--mask` адреса хопов и цели, номера AS и названия организаций скрываются.
+`--debug` prints, for each target, the address, the AS, the measurement method and the list of hops with latencies and ASes. In JSON — the `route` object with the fields `method`, `floor_ms`, `own_asn`, `note` and `paths[]` (`target`, `addr`, `asn`, `org`, `rtt_ms`, `timing`, `hops[]`, `transit[]`, `jump_ms`, `verdict`, `reason`). With `--mask` the addresses of the hops and of the target, the AS numbers and the organisation names are hidden.

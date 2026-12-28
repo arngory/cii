@@ -1,21 +1,26 @@
 # cii
 
-[English](README.en.md)
+[Русский](README.ru.md)
 
 [![release](https://img.shields.io/github/v/release/arngory/cii)](https://github.com/arngory/cii/releases/latest)
 [![ci](https://github.com/arngory/cii/actions/workflows/ci.yml/badge.svg)](https://github.com/arngory/cii/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/arngory/cii)](LICENSE)
 
-**cii — complete information about current IP.** Один статический бинарник показывает, где «находится» ваш IP, насколько он чистый, что из этой точки доступно и что блокируется, какими путями идёт трафик и какая скорость.
+**cii — complete information about current IP.** Websites judge you by your IP address: they pick the country, ask for a captcha, or refuse to open. cii shows what they see and why something does not work. It is one static binary for Linux, macOS and Windows.
+
+- **New VPS:** is the address clean, which country do services take it for, how fast are the disk, the CPU and the network
+- **VPN or proxy:** what the exit really looks like, whether DNS leaks, which streaming and AI services open
+- **A site does not open:** DNS tampering, DPI, geoblocking or a bad address
+- **Slow link:** where the traffic goes, what MTU the path carries, whether QUIC and UDP get through
 
 <picture>
-  <source media="(max-width: 700px)" srcset="docs/img/demo-ru-narrow.svg">
-  <img src="docs/img/demo-ru.svg" alt="Пример отчёта cii на выдуманных данных" width="1023">
+  <source media="(max-width: 700px)" srcset="docs/img/demo-en-narrow.svg">
+  <img src="docs/img/demo-en.svg" alt="A sample cii report on invented data" width="1023">
 </picture>
 
-## Запуск
+## Run
 
-Linux и macOS:
+Linux and macOS:
 
 ```bash
 curl -fsSLo cii "https://github.com/arngory/cii/releases/latest/download/cii-$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/armv7l/arm-7/;s/i[3-6]86/386/')" && chmod +x cii && ./cii
@@ -27,28 +32,28 @@ Windows (PowerShell):
 iwr https://github.com/arngory/cii/releases/latest/download/cii-windows-amd64.exe -OutFile cii.exe; .\cii.exe
 ```
 
-Без параметров cii показывает меню режимов; номер или флаги можно дописать сразу: `./cii 2m`. Homebrew, Scoop, Docker, пакеты и проверка подписи — в [docs/INSTALL.md](docs/INSTALL.md).
+Without arguments cii shows a menu of modes; a number or flags can be appended right away: `./cii 2m`. Homebrew, Scoop, Docker, packages and signature verification are in [docs/INSTALL.md](docs/INSTALL.md).
 
-## Что проверяет
+## What it checks
 
-| Раздел | Что внутри | Подробнее |
+| Area | What is inside | Details |
 |---|---|---|
-| Качество IP | тип адреса, оценки риска, прокси, VPN, Tor, хостинг, чёрные списки, почта | [RISK_CHECKS](docs/RISK_CHECKS.md) |
-| Регион | страна по GeoIP-базам и по мнению платформ, CDN-узлы | [REGION_CHECKS](docs/REGION_CHECKS.md) |
-| Сервисы | стриминг, AI, сайты; региональные каталоги | [SERVICE_CHECKS](docs/SERVICE_CHECKS.md) |
-| Цензура | DNS, перехват 53-го порта, DPI, геоблокировки, Telegram, captive-портал | [CENSOR_CHECKS](docs/CENSOR_CHECKS.md) |
-| Маршруты | пути к крупным сетям: напрямую, транзит, крюк | [ROUTE](docs/ROUTE.md) |
-| Бенчмарк | система, диск, CPU, скорость, iperf3 | [BENCH](docs/BENCH.md) |
+| IP quality | address type, risk scores, proxy, VPN, Tor, hosting, blocklists, mail | [RISK_CHECKS](docs/RISK_CHECKS.md) |
+| Region | country by GeoIP databases and as platforms see it, CDN nodes | [REGION_CHECKS](docs/REGION_CHECKS.md) |
+| Services | streaming, AI, sites; regional catalogues | [SERVICE_CHECKS](docs/SERVICE_CHECKS.md) |
+| Censorship | DNS, port 53 interception, DPI, geoblocking, Telegram, captive portal | [CENSOR_CHECKS](docs/CENSOR_CHECKS.md) |
+| Routes | paths to major networks: direct, transit, detour | [ROUTE](docs/ROUTE.md) |
+| Benchmark | system, disk, CPU, speed, iperf3 | [BENCH](docs/BENCH.md) |
 
-cii обращается только к адресам, которые объявил заранее (`cii --plan` печатает их все), ничего никуда не отправляет и не пользуется чужими ключами: [сетевая политика](docs/NETWORK_POLICY.md).
+cii only contacts destinations it declared up front (`cii --plan` prints all of them), sends nothing anywhere and uses no one else's keys: [network policy](docs/NETWORK_POLICY.md).
 
-## Документация
+## Documentation
 
-- [Использование](docs/USAGE.md) — меню, команды, флаги, лог, `--mask`
-- [Установка](docs/INSTALL.md) и [конфигурация](docs/CONFIG.md)
-- [Офлайн-базы и лицензии данных](docs/DATA_SOURCES.md)
-- Разработчикам: [архитектура](docs/ARCHITECTURE.md), [сборка и релизы](docs/DEVELOPMENT.md), [план](docs/ROADMAP.md), [благодарности](CREDITS.md)
+- [Usage](docs/USAGE.md): menu, commands, flags, log, `--mask`
+- [Installation](docs/INSTALL.md) and [configuration](docs/CONFIG.md)
+- [Offline databases and data licences](docs/DATA_SOURCES.md)
+- For developers: [architecture](docs/ARCHITECTURE.md), [build and releases](docs/DEVELOPMENT.md), [roadmap](docs/ROADMAP.md), [credits](CREDITS.md)
 
-## Лицензия
+## Licence
 
-[AGPL-3.0](LICENSE). Данные DB-IP — CC BY 4.0, IPinfo Lite — CC BY-SA 4.0.
+[AGPL-3.0](LICENSE). DB-IP data is CC BY 4.0, IPinfo Lite is CC BY-SA 4.0.

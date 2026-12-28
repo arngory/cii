@@ -1,7 +1,7 @@
-Бинарники `cii-<os>-<arch>` собраны статически (CGO выключен), контрольные суммы лежат в `SHA256SUMS`. Лицензии стороннего кода и данных, вошедших в бинарник, собраны в `THIRD_PARTY_LICENSES.txt`.
+The `cii-<os>-<arch>` binaries are built statically (CGO disabled); checksums are in `SHA256SUMS`. Licences of the third-party code and data in the binary are collected in `THIRD_PARTY_LICENSES.txt`.
 
-Файлы `*.mmdb.gz` — это снимки офлайн-баз на момент сборки, без изменений, только сжатые gzip. `cii` сам их не скачивает: распакуйте нужные в каталог данных (`cii data status` покажет путь) или выполните `cii data update`, чтобы скачать свежие базы напрямую у издателей. Источник, лицензия и дата сборки каждой базы указаны в `DATA-NOTICE.txt`.
+The `*.mmdb.gz` files are snapshots of the offline databases at build time, unmodified, only compressed with gzip. `cii` does not download them itself: unpack the ones you need into the data directory (`cii data status` shows the path), or run `cii data update` to get fresh databases directly from their publishers. The source, licence and build date of each database are in `DATA-NOTICE.txt`.
 
-Атрибуция:
+Attribution:
 - IP Geolocation by DB-IP (https://db-ip.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- IP address data powered by IPinfo (https://ipinfo.io), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (если файл `ipinfo-lite.mmdb.gz` есть в релизе)
+- IP address data powered by IPinfo (https://ipinfo.io), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (if the release contains `ipinfo-lite.mmdb.gz`)

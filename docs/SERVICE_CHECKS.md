@@ -1,61 +1,61 @@
-# Проверки доступности сервисов
+# Service availability checks
 
-[English version](en/SERVICE_CHECKS.md)
+[Русская версия](SERVICE_CHECKS.ru.md)
 
-Модуль `services` проверяет, доступны ли сервисы с вашего адреса. Источники идей: [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (мультирегиональный блок), [IPQuality](https://github.com/xykt/IPQuality) и [ipregion](https://github.com/vernette/ipregion); пересечения между ними сведены в одну проверку. Реализация своя, один-два запроса на сервис за запуск, честный User-Agent. `--quick` отключает модуль, `--plan` показывает его хосты.
+The `services` module checks whether services are available from your address. Sources of ideas: [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (the multi-region block), [IPQuality](https://github.com/xykt/IPQuality) and [ipregion](https://github.com/vernette/ipregion); the overlaps between them are merged into one check. The implementation is cii's own, one or two requests per service per run, an honest User-Agent. `--quick` disables the module, `--plan` shows its hosts.
 
-Статусы: `yes` (доступно, при возможности со страной, которую определил сервис), `no` (недоступно в этом регионе), `partial` (например, Netflix — только собственные сериалы), `blocked` (сервис отказал именно этому адресу), `?` (ответ без признаков), `error` (сбой, лимит, HTTP-ошибка; причина — в «Failed checks»).
+Statuses: `yes` (available, where possible with the country that the service determined), `no` (not available in this region), `partial` (for example, Netflix — its own series only), `blocked` (the service refused this particular address), `?` (a response with no indicators), `error` (failure, limit, HTTP error; the reason is in "Failed checks").
 
-## Уровень A — по умолчанию
+## Tier A — by default
 
-| Сервис | Группа | Запрос | Логика |
+| Service | Group | Request | Logic |
 |---|---|---|---|
-| Netflix | Streaming | две страницы тайтлов (не-оригинальные), как в RegionRestrictionCheck | оба есть или один есть → `yes`; оба «Oh no!»/404 → `partial` (только Originals); страна — из `requestCountry` страницы |
+| Netflix | Streaming | two title pages (non-originals), as in RegionRestrictionCheck | both exist or one exists → `yes`; both "Oh no!"/404 → `partial` (Originals only); the country comes from the page's `requestCountry` |
 | Prime Video | Streaming | `www.primevideo.com` | `currentTerritory` → `yes`; `isServiceRestricted` → `no` |
 | Reddit | Web | `www.reddit.com` | 200 → `yes`; 403 → `blocked` |
-| Wikipedia editing | Web | официальный MediaWiki API `meta=userinfo&uiprop=blockinfo` | есть `blockid` → `blocked` (адрес заблокирован для правок, типично для прокси и VPN) |
-| OpenAI, Anthropic, Grok API | AI | `GET /v1/models` без ключа | 401 → `yes`; 403 с маркером региона → `no`; другой 403 → `blocked` |
-| Mistral, Groq, Cohere, DeepSeek, Qwen, Kimi, GLM, MiniMax, Doubao, SiliconFlow API (международные и китайские эндпоинты) | AI | `GET …/models` без ключа | 401 → `yes` (API доступен и отвечает); 403 → `blocked` |
-| ChatGPT app | AI | `GET ios.chat.openai.com` — хост, с которым работает мобильное приложение | «disallowed ISP» → `blocked`; `unsupported_country` → `no`; ответ ниже 400 → `yes`. 403 с JSON `cf_details` (`"type":"dc"`) — `?`: такой ответ приходит и с адресов дата-центров, и с домашних провайдеров, то есть хост отказывает любому клиенту, кроме самого приложения, и о сети ничего не говорит |
-| NotebookLM | AI | `GET notebooklm.google.com` с переходом по редиректам (`notebook.google.com`, `accounts.google.com` объявлены) | итоговый адрес с `location=unsupported` → `no`; страница сервиса или вход в аккаунт Google → `yes`; другой адрес → `?` |
-| Gemini API | AI | `GET generativelanguage.googleapis.com/v1beta/models`, только с вашим `gemini_api_key` (заголовок `X-Goog-Api-Key`) | 200 → `yes`; «User location is not supported» → `no`; неверный ключ → ошибка. Без ключа Google не сообщает ничего о регионе, поэтому проверка выключена |
+| Wikipedia editing | Web | the official MediaWiki API `meta=userinfo&uiprop=blockinfo` | `blockid` present → `blocked` (the address is blocked from editing, typical of proxies and VPNs) |
+| OpenAI, Anthropic, Grok API | AI | `GET /v1/models` without a key | 401 → `yes`; 403 with a region marker → `no`; another 403 → `blocked` |
+| Mistral, Groq, Cohere, DeepSeek, Qwen, Kimi, GLM, MiniMax, Doubao, SiliconFlow API (international and Chinese endpoints) | AI | `GET …/models` without a key | 401 → `yes` (the API is reachable and responds); 403 → `blocked` |
+| ChatGPT app | AI | `GET ios.chat.openai.com` — the host the mobile app works with | "disallowed ISP" → `blocked`; `unsupported_country` → `no`; a response below 400 → `yes`. A 403 with the JSON `cf_details` (`"type":"dc"`) — `?`: such a response comes both from data centre addresses and from residential providers, that is, the host refuses any client except the app itself and says nothing about the network |
+| NotebookLM | AI | `GET notebooklm.google.com` following redirects (`notebook.google.com`, `accounts.google.com` are declared) | a final address with `location=unsupported` → `no`; the service page or the Google account sign-in → `yes`; another address → `?` |
+| Gemini API | AI | `GET generativelanguage.googleapis.com/v1beta/models`, only with your `gemini_api_key` (the `X-Goog-Api-Key` header) | 200 → `yes`; "User location is not supported" → `no`; an invalid key → error. Without a key Google reports nothing about the region, so the check is off |
 
-Если ответ — страница проверки Cloudflare (403, 429 или 503 с заголовком `cf-mitigated: challenge`, `_cf_chl_opt` или заголовком «Just a moment...»), любая проверка получает `?` «Cloudflare challenge, availability not tested»: сервис не отказал, просто запрос не дошёл до проверки. Страница блокировки Cloudflare WAF («Sorry, you have been blocked») остаётся блокировкой по адресу.
+If the response is a Cloudflare challenge page (403, 429 or 503 with the header `cf-mitigated: challenge`, `_cf_chl_opt` or the title "Just a moment..."), any check gets `?` "Cloudflare challenge, availability not tested": the service did not refuse, the request simply did not reach the check. A Cloudflare WAF block page ("Sorry, you have been blocked") remains a block by address.
 
-## Уровень B — только с `--extended`
+## Tier B — only with `--extended`
 
-Используют идентификаторы из `internal/clientids/clientids.go`; риски те же, что описаны в [REGION_CHECKS.md](REGION_CHECKS.md#уровень-b--только-с---extended). Вживую в среде разработки не запускались.
+They use identifiers from `internal/clientids/clientids.go`; the risks are the same as described in [REGION_CHECKS.md](REGION_CHECKS.md#tier-b--only-with---extended). They were not run live in the development environment.
 
-| Сервис | Запрос | Логика |
+| Service | Request | Logic |
 |---|---|---|
-| Disney+ | GraphQL `registerDevice` на `disney.api.edge.bamgrid.com` | `inSupportedLocation` true/false; «Forbidden location» → `no` |
-| Spotify signup | `spclient.wg.spotify.com/signup/public/v1/account` | `is_country_launched`; статусы 120/320 → `no` |
-| YouTube Premium | `POST www.youtube.com/youtubei/v1/browse` (`SPunlimited`) | есть кнопка покупки → `yes`, иначе `no` |
-| DAZN | `POST startup.core.indazn.com/misl/v5/Startup` | `isAllowed`; «Security policy has been breached» → `blocked` |
+| Disney+ | GraphQL `registerDevice` on `disney.api.edge.bamgrid.com` | `inSupportedLocation` true/false; "Forbidden location" → `no` |
+| Spotify signup | `spclient.wg.spotify.com/signup/public/v1/account` | `is_country_launched`; statuses 120/320 → `no` |
+| YouTube Premium | `POST www.youtube.com/youtubei/v1/browse` (`SPunlimited`) | a purchase button is present → `yes`, otherwise `no` |
+| DAZN | `POST startup.core.indazn.com/misl/v5/Startup` | `isAllowed`; "Security policy has been breached" → `blocked` |
 
-## Не включено и почему
+## Not included, and why
 
-| Что | Причина |
+| What | Reason |
 |---|---|
-| Google Search (капча), Bing (регион из выдачи) | автоматические запросы к поисковой выдаче прямо запрещены условиями поисковиков |
-| страница `youtube.com/premium` | фраза «Premium is not available in your country» присутствует и там, где сервис доступен — признак ненадёжен |
-| главная `disneyplus.com` | слово «unavailable» есть на любой странице; надёжный признак — только в API (уровень B) |
-| `claude.ai` (веб) | честному User-Agent отдаётся 403 проверки на бота; доступность Anthropic видна по `Anthropic API` |
-| `gemini.google.com`, `play.google.com` | маркеры из RegionRestrictionCheck не воспроизводятся; Gemini API без ключа не отвечает о регионе |
-| Instagram Music | в RegionRestrictionCheck — закрытый бинарник |
-| региональные каталоги RegionRestrictionCheck (HK, TW, JP, NA, SA, EU, OC, KR, SEA, AF) | следующий шаг, переносятся по регионам |
+| Google Search (CAPTCHA), Bing (region from the results) | automated requests to search results are expressly forbidden by the search engines' terms |
+| the `youtube.com/premium` page | the phrase "Premium is not available in your country" is also present where the service is available — the indicator is unreliable |
+| the `disneyplus.com` home page | the word "unavailable" is on every page; a reliable indicator exists only in the API (tier B) |
+| `claude.ai` (web) | an honest User-Agent gets a bot-check 403; Anthropic availability is visible from `Anthropic API` |
+| `gemini.google.com`, `play.google.com` | the markers from RegionRestrictionCheck cannot be reproduced; the Gemini API without a key says nothing about the region |
+| Instagram Music | in RegionRestrictionCheck — a closed-source binary |
+| the regional catalogues of RegionRestrictionCheck (HK, TW, JP, NA, SA, EU, OC, KR, SEA, AF) | the next step, ported region by region |
 
-## Свои проверки
+## Your own checks
 
-Раздел `services` конфига ([CONFIG.md](CONFIG.md#services)) добавляет проверки ваших адресов. Каждая — один запрос `GET` без ключей и особых заголовков, по каждому стеку (IPv4 и IPv6) отдельно. Хост из `url` становится правилом сетевой политики модуля `services` и виден в `--plan` и в журнале сети, как и встроенные.
+The `services` section of the config ([CONFIG.md](CONFIG.md#services)) adds checks of your own addresses. Each is one `GET` request without keys or special headers, separately for each stack (IPv4 and IPv6). The host from `url` becomes a network policy rule of the `services` module and is visible in `--plan` and in the network ledger, like the built-in ones.
 
-Ответ читается по порядку:
+The response is read in order:
 
-1. в теле есть строка `blocked` — `no` («blocked marker found»);
-2. код ответа не подходит (не входит в `expect`, а без `expect` — 400 и выше) — `no` с кодом; для 429 и 5xx — `error`, потому что такой ответ ничего не говорит о доступности;
-3. задана строка `contains`, а в теле её нет — `no` («marker not found»);
-4. иначе — `yes`.
+1. the body contains the `blocked` string — `no` ("blocked marker found");
+2. the status code does not fit (not in `expect`, or without `expect` — 400 and above) — `no` with the code; for 429 and 5xx — `error`, because such a response says nothing about availability;
+3. a `contains` string is set and the body lacks it — `no` ("marker not found");
+4. otherwise — `yes`.
 
-Перенаправления не выполняются: 301 или 302 — это и есть ответ, а запрос на другой хост не уходит. Чтобы проверить конечную страницу, укажите её адрес. Страница проверки Cloudflare даёт `?`, как и у встроенных проверок. В JSON такие результаты помечены `"custom": true` и несут проверенный хост в поле `host` (имя с национальными буквами — в виде punycode).
+Redirects are not followed: a 301 or 302 is the answer itself, and no request goes to another host. To check the final page, give its address. A Cloudflare challenge page gives `?`, as with the built-in checks. In JSON such results are marked `"custom": true` and carry the checked host in the `host` field (an internationalised name in its punycode form).
 
-`--mask` скрывает хосты своих проверок в журнале сети, а причину ошибки сводит к короткой категории («no such host», «certificate», «timeout», «request failed»): в исходном тексте ошибки могут быть имена из сертификата или адреса. Подпись, заданная в `name`, остаётся; подпись, похожая на хост (в том числе взятая из `url` по умолчанию), заменяется на `check N`.
+`--mask` hides the hosts of your own checks in the network ledger and reduces an error reason to a short category ("no such host", "certificate", "timeout", "request failed"): the original error text may hold names from a certificate or addresses. A label set in `name` stays; a label that looks like a host (including the one taken from `url` by default) is replaced with `check N`.

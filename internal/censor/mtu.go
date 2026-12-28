@@ -133,11 +133,15 @@ func searchMTU(ctx context.Context, top, floor int, round func(context.Context, 
 	return s, nil
 }
 
-func mtuVerdict(s mtuSearch, top int, iface string, datagram bool) (probe.Status, string) {
-	size := fmt.Sprintf("%d bytes", s.best)
+func mtuSize(s mtuSearch) string {
 	if s.ceiling-s.best > 1 {
-		size = fmt.Sprintf("%d to %d bytes", s.best, s.ceiling-1)
+		return fmt.Sprintf("%d to %d bytes", s.best, s.ceiling-1)
 	}
+	return fmt.Sprintf("%d bytes", s.best)
+}
+
+func mtuVerdict(s mtuSearch, top int, iface string, datagram bool) (probe.Status, string) {
+	size := mtuSize(s)
 	switch {
 	case s.best >= mtuFull:
 		return probe.Yes, fmt.Sprintf("%d bytes: full-size packets get through", s.best)
@@ -168,7 +172,6 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 		host, floor = mtuTargets[netx.IPv6], 1280
 	}
 	dst := netip.MustParseAddr(host)
-	res.Detail = host
 	wait := min(r.n.Options().Timeout, mtuWaitCeiling)
 	if netx.HasPingAPI {
 		if v6 {
@@ -180,7 +183,7 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 			res.Status, res.Reason = errStatus(err), describe(err)
 			return res
 		}
-		return r.searchPath(ctx, res, floor, newPingProber(pinger.Ping, wait).round, false)
+		return r.searchPath(ctx, res, floor, newPingProber(pinger.Ping, wait).round, false, host)
 	}
 	conn, err := r.n.ListenEcho(Module, v6)
 	if err != nil {
@@ -206,12 +209,15 @@ func (r *runner) pathMTU(ctx context.Context) probe.Result {
 	}
 	if err := conn.DontFragment(); err != nil {
 		res.Reason = describe(err)
+		if errors.Is(err, os.ErrPermission) {
+			res.Reason = "needs root: the system does not let ordinary users forbid fragmentation here"
+		}
 		return res
 	}
-	return r.searchPath(ctx, res, floor, p.round, p.datagram)
+	return r.searchPath(ctx, res, floor, p.round, p.datagram, host)
 }
 
-func (r *runner) searchPath(ctx context.Context, res probe.Result, floor int, round func(context.Context, []int) (mtuRound, error), datagram bool) probe.Result {
+func (r *runner) searchPath(ctx context.Context, res probe.Result, floor int, round func(context.Context, []int) (mtuRound, error), datagram bool, host string) probe.Result {
 	top, iface := r.egressMTU()
 	s, err := searchMTU(ctx, top, min(floor, top), round)
 	switch {
@@ -223,6 +229,7 @@ func (r *runner) searchPath(ctx context.Context, res probe.Result, floor int, ro
 		res.Reason = "no echo reply: ICMP echo is filtered on the way"
 	default:
 		res.Status, res.Reason = mtuVerdict(s, top, iface, datagram)
+		res.Detail = mtuSize(s) + " to " + host
 	}
 	return res
 }

@@ -1,23 +1,25 @@
-# Каталог IN — Индия
+# IN catalogue — India
 
-Перенос блока `IN_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_in.go` (Hotstar и NBA TV — общие проверки из `shared.go`), тесты — `region_in_test.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md); принципы переноса — в [NA.md](NA.md).
+[Русская версия](IN.ru.md)
 
-«Проверено вживую» — один GET 9 ноября 2026 года из дата-центра в США с UA `cii/…`, только для уровня A. Из Индии ответы не наблюдались.
+A port of the `IN_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_in.go` (Hotstar and NBA TV are shared checks from `shared.go`), tests in `region_in_test.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md); porting principles are in [NA.md](NA.md).
 
-## Включено
+"Verified live" means one GET on 9 November 2026 from a data centre in the US with the UA `cii/…`, tier A only. Responses from India were not observed.
 
-| Сервис | Уровень | Запрос | Логика | Проверено вживую |
+## Included
+
+| Service | Tier | Request | Logic | Verified live |
 |---|---|---|---|---|
-| Hotstar | A | `GET www.hotstar.com/` без редиректа | 403/475 → `no`; страна из cookie `geo=`; US → `no`; совпадает с регионом в `Location` (`/in`) → `yes`; `geo=IN` и редирект на `jiohotstar.com` → `yes` (сервис объединён с JioCinema в JioHotstar; этот путь добавлен в cii и не наблюдался); иначе `unknown` | из США: `no (US)` |
-| MX Player | A | `GET www.mxplayer.in/` | «403 ERROR»/«not available in your» → `no`; 200 с заголовком `Set-Cookie` → `yes` (признак RRC); иначе `unknown` | да: «We are currently not available in your region» → `no` |
-| NBA TV | B | `GET www.nba.com/watch/` с браузерным User-Agent | «Service is not available in your region» → `no`; 200 со словом NBA → `yes` | частично: честный UA → 403 Akamai → `error`; причина уровня B — в [NA.md](NA.md) |
-| Zee5 | A | `GET www.zee5.com/` с честным UA | 200 и страна из `country=` (cookie или страница) → `yes` со страной; иначе `unknown`/`error`. Как и в RRC, «нет» не выводится: Zee5 работает в большинстве стран | частично: из дата-центра 403 Akamai → `error` |
+| Hotstar | A | `GET www.hotstar.com/` without following the redirect | 403/475 → `no`; the country comes from the `geo=` cookie; US → `no`; matches the region in `Location` (`/in`) → `yes`; `geo=IN` and a redirect to `jiohotstar.com` → `yes` (the service merged with JioCinema into JioHotstar; this path was added in cii and was not observed); otherwise `unknown` | from the US: `no (US)` |
+| MX Player | A | `GET www.mxplayer.in/` | "403 ERROR"/"not available in your" → `no`; 200 with a `Set-Cookie` header → `yes` (RRC's sign); otherwise `unknown` | yes: "We are currently not available in your region" → `no` |
+| NBA TV | B | `GET www.nba.com/watch/` with a browser User-Agent | "Service is not available in your region" → `no`; 200 with the word NBA → `yes` | partly: honest UA → Akamai 403 → `error`; the reason for tier B is in [NA.md](NA.md) |
+| Zee5 | A | `GET www.zee5.com/` with an honest UA | 200 and a country in `country=` (cookie or page) → `yes` with the country; otherwise `unknown`/`error`. As in RRC, "no" is never concluded: Zee5 works in most countries | partly: Akamai 403 from a data centre → `error` |
 
-Zee5 остаётся в уровне A с честным User-Agent: подмена UA ради обхода Akamai по политике не делается, из дата-центра результат будет `error`.
+Zee5 stays in tier A with an honest User-Agent: the policy does not allow spoofing the UA to get around Akamai, so the result from a data centre will be `error`.
 
-## Не включено
+## Not included
 
-| Сервис (функция RRC) | Причина |
+| Service (RRC function) | Reason |
 |---|---|
-| SonyLIV (`SonyLiv`) | цепочка из трёх запросов с JWT со страницы; страница содержит геоданные сервера рендеринга, а не клиента (подробно — в [NA.md](NA.md)) |
-| JioCinema (`JioCinema`) | сервис в феврале 2025 года объединён с Disney+ Hotstar в JioHotstar (покрывается проверкой Hotstar); `www.jiocinema.com` отдаёт пустую оболочку SPA. Проверка RRC к тому же использует `Origin`/`Referer` сайта и CORS-preflight `OPTIONS` |
+| SonyLIV (`SonyLiv`) | a chain of three requests with a JWT from the page; the page contains the geodata of the rendering server, not of the client (details in [NA.md](NA.md)) |
+| JioCinema (`JioCinema`) | in February 2025 the service merged with Disney+ Hotstar into JioHotstar (covered by the Hotstar check); `www.jiocinema.com` serves an empty SPA shell. RRC's check also uses the site's `Origin`/`Referer` and a CORS preflight `OPTIONS` |

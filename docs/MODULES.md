@@ -1,28 +1,30 @@
-# Как устроен и подключается модуль
+# How a module is built and plugged in
 
-Документ для разработчиков модулей cii. Общие правила — в [NETWORK_POLICY.md](NETWORK_POLICY.md), устройство — в [ARCHITECTURE.md](ARCHITECTURE.md).
+[Русская версия](MODULES.ru.md)
 
-## Обязательные правила
+This document is for developers of cii modules. General rules are in [NETWORK_POLICY.md](NETWORK_POLICY.md), the structure is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-1. **Сеть — только через `internal/netx`.**
+## Mandatory rules
+
+1. **Network access only through `internal/netx`.**
    - HTTP: `n.HTTPClient(module)`.
    - TCP/UDP: `n.Dial(ctx, module, network, addr)`.
-   - DNS через системный резолвер: `n.LookupHost(ctx, module, name)`.
-   - Прямые `net.Dial`, `http.Get`, `net.DefaultResolver` и т.п. в модулях запрещены; исключение — генераторы в `tools/`, которые не входят в бинарник.
-2. **Каждый адрес объявляется заранее** функцией модуля `Rules(...) []netx.Rule`: точный хост или `*.suffix`, с понятным `Purpose`. Необъявленное блокируется и попадает в журнал как `BLOCKED`.
-3. **При прокси (флаг или окружение) сырые соединения и DNS запрещены** (`netx.ErrProxyRaw`) — модуль сообщает об этом как о результате, а не падает. `n.Dial` к имени хоста разрешает это имя системным резолвером внутри `net.Dialer`; это разрешённый побочный запрос к объявленному хосту, отдельно в журнал он не пишется.
-4. **Модуль ничего не печатает.** Он возвращает данные (`[]probe.Result` или свою структуру с JSON-тегами); вывод делает `internal/report`.
-5. **Никаких удалённых зависимостей.** Модуль не скачивает и не запускает код и бинарники, не отправляет результаты, не использует чужие ключи. Внешние программы (iperf3, fio, speedtest) — только если уже установлены и только по флагу, с подсказкой установки при отсутствии.
-6. **Уровни проверок** — по [NETWORK_POLICY.md](NETWORK_POLICY.md): A по умолчанию, B только с `--extended` (идентификаторы клиентов — только в `internal/clientids`), C не реализуется.
-7. **Нагрузка.** Один-два запроса на проверку за запуск, ограниченная параллельность, без повторов-штормов; таймауты — из `n.Options().Timeout`.
-8. **Код без поясняющих комментариев**, проза — в `docs/`. Тесты не ходят в сеть: `httptest`, локальные слушатели, записанные ответы.
-9. **Зависимости.** Без согласования новых модулей в `go.mod` не добавлять; стандартной библиотеки и `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/term` достаточно.
+   - DNS through the system resolver: `n.LookupHost(ctx, module, name)`.
+   - Direct `net.Dial`, `http.Get`, `net.DefaultResolver` and the like are forbidden in modules; the exception is the generators in `tools/`, which are not part of the binary.
+2. **Every address is declared in advance** by the module's `Rules(...) []netx.Rule` function: an exact host or `*.suffix`, with a clear `Purpose`. Anything undeclared is blocked and appears in the ledger as `BLOCKED`.
+3. **With a proxy (flag or environment), raw connections and DNS are forbidden** (`netx.ErrProxyRaw`): the module reports this as a result instead of failing. `n.Dial` to a host name resolves it with the system resolver inside `net.Dialer`; this is a permitted side query for a declared host and is not recorded separately in the ledger.
+4. **A module prints nothing.** It returns data (`[]probe.Result` or its own structure with JSON tags); `internal/report` does the output.
+5. **No remote dependencies.** A module does not download or run code or binaries, does not send results anywhere and does not use other people's keys. External programs (iperf3, fio, speedtest) are used only if already installed and only behind a flag, with an install hint when missing.
+6. **Check tiers** follow [NETWORK_POLICY.md](NETWORK_POLICY.md): A by default, B only with `--extended` (client identifiers only in `internal/clientids`), C is not implemented.
+7. **Load.** One or two requests per check per run, limited concurrency, no retry storms; timeouts come from `n.Options().Timeout`.
+8. **Code without explanatory comments**, prose in `docs/`. Tests do not touch the network: `httptest`, local listeners, recorded responses.
+9. **Dependencies.** Do not add new modules to `go.mod` without agreement; the standard library and `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/term` are enough.
 
-## Проверки на движке `probe`
+## Checks on the `probe` engine
 
-`probe.Check` описывает запросы (`Requests`), уровень (`Tier`), необязательный ключ пользователя (`KeyOK`, `Authorize`) и функцию оценки `Eval([]*probe.Response) []probe.Result`. Статусы: `ok` (страна), `yes`, `no`, `partial`, `ipblock`, `unknown`, `error`. Для дополнительной информации есть поле `Detail`.
+`probe.Check` describes the requests (`Requests`), the tier (`Tier`), an optional user key (`KeyOK`, `Authorize`) and an evaluation function `Eval([]*probe.Response) []probe.Result`. Statuses: `ok` (country), `yes`, `no`, `partial`, `ipblock`, `unknown`, `error`. The `Detail` field carries additional information.
 
-Региональный каталог сервисов пополняется из файла `internal/services/region_<код>.go`:
+A regional service catalogue is filled from `internal/services/region_<code>.go`:
 
 ```go
 func init() {
@@ -32,4 +34,4 @@ func init() {
 }
 ```
 
-Группа проставляется автоматически по коду каталога; страны каталога заданы в `internal/services/regional.go`.
+The group is set automatically from the catalogue code; the countries of each catalogue are defined in `internal/services/regional.go`.

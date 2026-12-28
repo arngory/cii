@@ -1,97 +1,97 @@
-# Проверки региона
+# Region checks
 
-[English version](en/REGION_CHECKS.md)
+[Русская версия](REGION_CHECKS.ru.md)
 
-Модуль `region` спрашивает у GeoIP-провайдеров и у самих сервисов, в какой стране они «видят» ваш адрес, и выводит общий вердикт. Идея и набор источников — из [vernette/ipregion](https://github.com/vernette/ipregion), реализация своя. Каждая проверка — один запрос на адрес за запуск, с честным User-Agent. `--quick` отключает модуль, `--plan` показывает все его хосты.
+The `region` module asks GeoIP providers and the services themselves which country they "see" your address in, and produces an overall verdict. The idea and the set of sources come from [vernette/ipregion](https://github.com/vernette/ipregion); the implementation is cii's own. Each check is one request per address per run, with an honest User-Agent. `--quick` disables the module, `--plan` shows all its hosts.
 
-## Группы и вердикт
+## Groups and verdict
 
-| Группа | Что это | Участвует в вердикте |
+| Group | What it is | Counts towards the verdict |
 |---|---|---|
-| **GeoIP** | базы геолокации: онлайн-провайдеры, которым передаётся адрес, и локальные `.mmdb` (`local:<id>`) | да |
-| **Registry** | страна регистрации блока адресов по RDAP региональных регистраторов (RIR) | нет: показывается рядом с вердиктом как `registered XX` с пометкой `geo-consistent` (совпадает с вердиктом) или `geo-discrepant` (не совпадает) |
-| **Platforms** | страна, которую сервис определил по входящему соединению | да |
-| **CDN** | площадка (IATA-код), через которую сервис отдаёт трафик; страна берётся по встроенному справочнику аэропортов | нет |
+| **GeoIP** | geolocation databases: online providers that are given the address, and local `.mmdb` files (`local:<id>`) | yes |
+| **Registry** | the country where the address block is registered, according to the RDAP of the regional registries (RIRs) | no: shown next to the verdict as `registered XX` with the mark `geo-consistent` (matches the verdict) or `geo-discrepant` (does not match) |
+| **Platforms** | the country that the service determined from the incoming connection | yes |
+| **CDN** | the location (IATA code) through which the service serves traffic; the country is taken from the built-in airport reference | no |
 
-Вердикт: каждая из групп GeoIP и Platforms даёт одинаковый суммарный вес, независимо от числа проверок в ней; побеждает страна с наибольшим весом, при равенстве выводятся все. Результаты из GeoIP и Platforms, расходящиеся с вердиктом, перечисляются отдельно («Disagrees with the verdict»).
+Verdict: each of the GeoIP and Platforms groups carries the same total weight, regardless of the number of checks in it; the country with the largest weight wins, and on a tie all of them are printed. Results from GeoIP and Platforms that differ from the verdict are listed separately ("Disagrees with the verdict").
 
-Статусы: `ok` (страна получена), `unknown` (ответ без страны или с `ZZ`), `ipblock` (сервис отказал этому адресу), `error` (сбой сети, лимит, HTTP-ошибка; причина выводится в «Failed checks»).
+Statuses: `ok` (country obtained), `unknown` (a response without a country or with `ZZ`), `ipblock` (the service refused this address), `error` (network failure, limit, HTTP error; the reason is printed in "Failed checks").
 
-## Уровень A — включено по умолчанию
+## Tier A — enabled by default
 
-### GeoIP (адрес передаётся явно)
+### GeoIP (the address is passed explicitly)
 
-| Сервис | Запрос | Ключ | Заметки |
+| Service | Request | Key | Notes |
 |---|---|---|---|
-| ipinfo.io | `ipinfo.io/{ip}/json` | `ipinfo_token` — необязательно | без токена действуют лимиты анонимного доступа |
-| ipapi.co | `ipapi.co/{ip}/json/` | — | бесплатный лимит без ключа |
-| ifconfig.co | `ifconfig.co/country-iso?ip=` | — | открытый сервис echoip, ограничение частоты |
-| ip2location.io | `api.ip2location.io/?ip=` | `ip2location_key` — необязательно | без ключа — суточный лимит (сервис сообщает его в ответе); в том же ответе — флаг прокси |
-| country.is | `api.country.is/{ip}` | — | открытый сервис |
+| ipinfo.io | `ipinfo.io/{ip}/json` | `ipinfo_token` — optional | without a token the anonymous access limits apply |
+| ipapi.co | `ipapi.co/{ip}/json/` | — | free limit without a key |
+| ifconfig.co | `ifconfig.co/country-iso?ip=` | — | open echoip service, rate limiting |
+| ip2location.io | `api.ip2location.io/?ip=` | `ip2location_key` — optional | without a key — a daily limit (the service reports it in the response); the same response carries a proxy flag |
+| country.is | `api.country.is/{ip}` | — | open service |
 | geojs.io | `get.geojs.io/v1/ip/country.json?ip=` | — | |
-| ipbase.com | `api.ipbase.com/v2/info?ip=` | — | бесплатный лимит без ключа |
-| ipquery.io | `api.ipquery.io/{ip}` | — | в том же ответе — флаги VPN, Tor, прокси, дата-центр, мобильная сеть и оценка риска (см. [RISK_CHECKS.md](RISK_CHECKS.md#профиль-адреса)) |
-| ipwho.is | `ipwho.is/{ip}` | — | бесплатно для некоммерческого использования |
-| DB-IP | `api.db-ip.com/v2/free/{ip}` | — | бесплатный API DB-IP без ключа, с суточным лимитом |
-| ip-api.com | `http://ip-api.com/json/{ip}?fields=status,countryCode,proxy,hosting,mobile` | — | бесплатно для некоммерческого использования, только HTTP и только по IPv4; для IPv6-адреса запрос идёт по IPv4; в том же ответе — флаги прокси, хостинга и мобильной сети |
-| ipregistry.co | `api.ipregistry.co/{ip}` | `ipregistry_key` — **обязательно** | без вашего ключа не запускается; в том же ответе — тип подключения и компании, флаги безопасности |
-| geoapify.com | `api.geoapify.com/v1/ipinfo?ip=` | `geoapify_key` — **обязательно** | без вашего ключа не запускается |
-| MaxMind GeoLite | `geolite.info/geoip/v2.1/country/{ip}` | `maxmind_account_id` + `maxmind_license_key` — **обязательно** | бесплатный веб-сервис GeoLite вашей учётной записи |
+| ipbase.com | `api.ipbase.com/v2/info?ip=` | — | free limit without a key |
+| ipquery.io | `api.ipquery.io/{ip}` | — | the same response carries the VPN, Tor, proxy, data centre and mobile network flags and a risk score (see [RISK_CHECKS.md](RISK_CHECKS.md#address-profile)) |
+| ipwho.is | `ipwho.is/{ip}` | — | free for non-commercial use |
+| DB-IP | `api.db-ip.com/v2/free/{ip}` | — | DB-IP's free API without a key, with a daily limit |
+| ip-api.com | `http://ip-api.com/json/{ip}?fields=status,countryCode,proxy,hosting,mobile` | — | free for non-commercial use, HTTP only and IPv4 only; for an IPv6 address the request goes over IPv4; the same response carries the proxy, hosting and mobile network flags |
+| ipregistry.co | `api.ipregistry.co/{ip}` | `ipregistry_key` — **required** | does not run without your key; the same response carries the connection type and company type, and security flags |
+| geoapify.com | `api.geoapify.com/v1/ipinfo?ip=` | `geoapify_key` — **required** | does not run without your key |
+| MaxMind GeoLite | `geolite.info/geoip/v2.1/country/{ip}` | `maxmind_account_id` + `maxmind_license_key` — **required** | the free GeoLite web service of your account |
 
-### Registry (адрес передаётся явно)
+### Registry (the address is passed explicitly)
 
-| Сервис | Запрос | Ключ | Заметки |
+| Service | Request | Key | Notes |
 |---|---|---|---|
-| RIPEstat | `stat.ripe.net/data/rir-stats-country` и `…/prefix-overview` (`?resource={ip}&sourceapp=cii`) | — | публичный Data API RIPE NCC. Страна — по статистике всех пяти RIR; из второго запроса — анонсируемый префикс и ASN, они показываются строкой `Route` в панели «IP quality» (с `--mask` строка не показывается). Если адрес не анонсируется, так и пишется |
-| RDAP (RIR) | `rdap.db.ripe.net/ip/{ip}` с редиректом к нужному RIR | — | страна регистрации, а не геолокация; для ARIN — из адреса регистранта. Разрешены RIPE, ARIN, APNIC, LACNIC, registro.br, AFRINIC; редирект к другим NIR блокируется политикой |
+| RIPEstat | `stat.ripe.net/data/rir-stats-country` and `…/prefix-overview` (`?resource={ip}&sourceapp=cii`) | — | the public Data API of RIPE NCC. The country comes from the statistics of all five RIRs; the second request gives the announced prefix and ASN, which are shown in the `Route` line of the "IP quality" panel (with `--mask` the line is not shown). If the address is not announced, the output says so |
+| RDAP (RIR) | `rdap.db.ripe.net/ip/{ip}` with a redirect to the right RIR | — | the country of registration, not geolocation; for ARIN — from the registrant's address. RIPE, ARIN, APNIC, LACNIC, registro.br and AFRINIC are allowed; a redirect to other NIRs is blocked by the policy |
 
-### Platforms (по входящему соединению)
+### Platforms (by incoming connection)
 
-| Сервис | Запрос | Откуда страна |
+| Service | Request | Where the country comes from |
 |---|---|---|
-| Cloudflare | `www.cloudflare.com/cdn-cgi/trace` | `loc=`; из того же ответа берётся `colo=` для группы CDN |
-| Google | `accounts.google.com/v3/signin/identifier` | скрытое поле `region` (`ZZ` = не определено) |
-| YouTube | `www.youtube.com/sw.js_data` | данные service worker |
-| Reddit | `www.reddit.com/api/v1/not-found` | текст страницы 404; 403 = `ipblock` |
-| Deezer | `www.deezer.com/en/offers` | `'country': 'XX'` в коде страницы тарифов |
+| Cloudflare | `www.cloudflare.com/cdn-cgi/trace` | `loc=`; `colo=` for the CDN group is taken from the same response |
+| Google | `accounts.google.com/v3/signin/identifier` | the hidden `region` field (`ZZ` = not determined) |
+| YouTube | `www.youtube.com/sw.js_data` | service worker data |
+| Reddit | `www.reddit.com/api/v1/not-found` | the text of the 404 page; 403 = `ipblock` |
+| Deezer | `www.deezer.com/en/offers` | `'country': 'XX'` in the code of the plans page |
 | TikTok | `www.tiktok.com/api/v1/web-cookie-privacy/config` | `body.appProps.region` |
-| Apple | `gspe1-ssl.ls.apple.com/pep/gcc` | тело ответа |
-| Steam | `HEAD store.steampowered.com` | cookie `steamCountry` |
-| Microsoft | `login.live.com` | `sRequestCountry` в странице |
+| Apple | `gspe1-ssl.ls.apple.com/pep/gcc` | the response body |
+| Steam | `HEAD store.steampowered.com` | the `steamCountry` cookie |
+| Microsoft | `login.live.com` | `sRequestCountry` in the page |
 | Ookla | `www.speedtest.net/api/js/config-sdk` | `location.countryCode` |
 | JetBrains | `data.services.jetbrains.com/geo` | `code` |
-| PlayStation | `HEAD www.playstation.com` (без перехода по редиректу) | cookie `country` |
+| PlayStation | `HEAD www.playstation.com` (without following the redirect) | the `country` cookie |
 
 ### CDN
 
-| Сервис | Запрос | Площадка |
+| Service | Request | Location |
 |---|---|---|
-| Cloudflare | тот же `cdn-cgi/trace` | `colo=` |
-| YouTube | `redirector.googlevideo.com/report_mapping?di=no` | код из имени узла (`yyz10s25` → YYZ) |
-| Fastly | `HEAD www.fastly.com/robots.txt` | последний узел из заголовка `X-Served-By` (`cache-fra-…-FRA` → FRA) |
+| Cloudflare | the same `cdn-cgi/trace` | `colo=` |
+| YouTube | `redirector.googlevideo.com/report_mapping?di=no` | the code from the node name (`yyz10s25` → YYZ) |
+| Fastly | `HEAD www.fastly.com/robots.txt` | the last node in the `X-Served-By` header (`cache-fra-…-FRA` → FRA) |
 
-## Уровень B — только с `--extended`
+## Tier B — only with `--extended`
 
-Эти проверки обращаются к внутренним API сервисов с идентификаторами, которые сами сервисы встраивают в свои официальные веб- и мобильные клиенты. Все такие идентификаторы собраны в одном файле — `internal/clientids/clientids.go`. По умолчанию проверки выключены, их хосты не попадают в политику и в `--plan`. В отчёте они помечены `*`, а в JSON — полем `"extended": true`.
+These checks call the services' internal APIs with identifiers that the services themselves embed in their official web and mobile clients. All such identifiers are collected in one file — `internal/clientids/clientids.go`. By default the checks are off, and their hosts do not enter the policy or `--plan`. In the report they are marked with `*`, and in JSON with the field `"extended": true`.
 
-| Сервис | Запрос | Что используется |
+| Service | Request | What is used |
 |---|---|---|
-| Twitch | `POST gql.twitch.tv/gql` | публичный `Client-Id` веб-клиента Twitch, persisted query |
-| ChatGPT | `POST ab.chatgpt.com/v1/initialize` | клиентский ключ Statsig из веб-клиента |
-| Claude | `GET claude.ai/api/bootstrap` | User-Agent и заголовок платформы Android-приложения |
-| Netflix | `GET api.fast.com/netflix/speedtest/v2` | токен из страницы fast.com; из того же ответа — CDN-узел Netflix |
-| Spotify | `GET spclient.wg.spotify.com/signup/public/v1/account` | ключ и `X-Client-Id` страницы регистрации |
-| Disney+ | `POST disney.api.edge.bamgrid.com/graph/v1/device/graphql` | публичный API-ключ устройства Android |
+| Twitch | `POST gql.twitch.tv/gql` | the public `Client-Id` of the Twitch web client, a persisted query |
+| ChatGPT | `POST ab.chatgpt.com/v1/initialize` | the Statsig client key from the web client |
+| Claude | `GET claude.ai/api/bootstrap` | the User-Agent and the platform header of the Android app |
+| Netflix | `GET api.fast.com/netflix/speedtest/v2` | a token from the fast.com page; the same response gives the Netflix CDN node |
+| Spotify | `GET spclient.wg.spotify.com/signup/public/v1/account` | the key and `X-Client-Id` of the sign-up page |
+| Disney+ | `POST disney.api.edge.bamgrid.com/graph/v1/device/graphql` | the public API key of the Android device |
 
-Риски, которые вы принимаете, включая флаг:
-- такие запросы, скорее всего, противоречат условиям использования этих сервисов, даже при одном запросе за запуск;
-- сервисы меняют идентификаторы и внутренние API без предупреждения — тогда проверка вернёт `unknown` или `error`, а исправлять нужно `clientids.go`;
-- проверки уровня B написаны по рабочей реализации ipregion и покрыты тестами на записанных ответах, но **в среде разработки вживую не запускались**: автоматическая проверка безопасности этой среды запрещает такие запросы.
+Risks you accept by enabling the flag:
+- such requests most likely go against these services' terms of use, even at one request per run;
+- the services change identifiers and internal APIs without notice — then the check returns `unknown` or `error`, and the fix has to be made in `clientids.go`;
+- the tier B checks are written after the working ipregion implementation and are covered by tests on recorded responses, but **were not run live in the development environment**: the automatic safety check of that environment forbids such requests.
 
-## Исключено
+## Excluded
 
-| Что | Почему |
+| What | Why |
 |---|---|
-| демо-токен MaxMind со страницы демо, `demo.ip-api.com` | постоянный демо-ключ сайта и демо-эндпоинт платного API (уровень C). `ipinfo.io/widget/demo` в проверке региона не используется; модуль risk обращается к нему только с `--extended` (см. [RISK_CHECKS.md](RISK_CHECKS.md)) |
-| встроенные ключи ipregistry, geoapify, air-port-codes | чужие ключи (уровень C); ipregistry и geoapify доступны с вашими ключами, справочник аэропортов встроен |
-| `speed.cloudflare.com/meta` | без поддельного `Referer` отвечает 403; та же информация есть в `cdn-cgi/trace` |
+| the MaxMind demo token from the demo page, `demo.ip-api.com` | a permanent demo key of the site and a demo endpoint of a paid API (tier C). `ipinfo.io/widget/demo` is not used in the region check; the risk module calls it only with `--extended` (see [RISK_CHECKS.md](RISK_CHECKS.md)) |
+| the embedded keys of ipregistry, geoapify, air-port-codes | other people's keys (tier C); ipregistry and geoapify are available with your own keys, the airport reference is built in |
+| `speed.cloudflare.com/meta` | answers 403 without a forged `Referer`; the same information is in `cdn-cgi/trace` |

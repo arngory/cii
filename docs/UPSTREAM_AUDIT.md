@@ -1,91 +1,93 @@
-# Разбор проектов-примеров
+# Audit of the example projects
 
-Первый разбор — ноябрь 2026, последняя сверка — 23 декабря 2026 (см. [журнал сверок](#журнал-сверок)). Код этих проектов в cii **не вызывается и не скачивается**. Берутся идеи, логика проверок и форматы, переписанные на Go; при прямом переносе фрагментов — с сохранением авторства (см. [CREDITS.md](../CREDITS.md)).
+[Русская версия](UPSTREAM_AUDIT.ru.md)
+
+The first audit was in November 2026, the latest comparison on 23 December 2026 (see the [comparison log](#comparison-log)). The code of these projects is **neither called nor downloaded** by cii. Ideas, check logic and formats are taken and rewritten in Go; where fragments are carried over directly, authorship is preserved (see [CREDITS.md](../CREDITS.md)).
 
 ## lmc999/RegionRestrictionCheck — AGPL-3.0
 
-| Находка | Где | Решение в cii |
+| Finding | Where | Decision in cii |
 |---|---|---|
-| Счётчик запусков на `*.workers.dev` | `check.sh:476` | не переносится |
-| `cookies` и IATA-справочники скачиваются с GitHub при каждом запуске | `check.sh:482-484` | справочники встраиваются, cookies с токенами не используются |
-| Рекламные скрипты через `bash <(curl …)` | `check.sh:5959-5981` | не переносится |
-| Скачивается и запускается закрытый бинарник `ins` | `check.sh:3683` | не переносится |
-| shc-обфусцированные `binary/Hulu*.sh.x` | `binary/` | не используются |
-| Логин и пароль чужого аккаунта Hulu | `check.sh:1429` | уровень C, исключено |
-| ~140 функций проверок по регионам | весь файл | основной источник каталога `services` (уровни A/B) |
+| Run counter on `*.workers.dev` | `check.sh:476` | not carried over |
+| `cookies` and IATA references are downloaded from GitHub on every run | `check.sh:482-484` | references are embedded, cookies with tokens are not used |
+| Advertising scripts through `bash <(curl …)` | `check.sh:5959-5981` | not carried over |
+| A closed binary `ins` is downloaded and run | `check.sh:3683` | not carried over |
+| shc-obfuscated `binary/Hulu*.sh.x` | `binary/` | not used |
+| Login and password of someone else's Hulu account | `check.sh:1429` | tier C, excluded |
+| ~140 check functions by region | the whole file | main source of the `services` catalogue (tiers A/B) |
 
-## xykt/IPQuality — AGPL-3.0 до 12 декабря 2026, затем XYCS-1.0
+## xykt/IPQuality — AGPL-3.0 until 12 December 2026, then XYCS-1.0
 
-12 декабря 2026 года, начиная с коммита `4d535ad`, проект перешёл с AGPL-3.0 на собственную лицензию XYCS-1.0. Она запрещает распространять производные работы под AGPL (п. 3.2b) и требует показывать рекламу спонсоров (п. 5) и отправлять счётчик запусков автору (п. 6). Это несовместимо ни с лицензией cii, ни с его сетевой политикой. Поэтому последняя версия, из которой можно что-либо переносить, — `7eb9bd0` от 9 декабря 2026. Из более поздних код, списки и тексты не берутся; всё, что попало в cii раньше, получено под AGPL-3.0.
+On 12 December 2026, starting with commit `4d535ad`, the project moved from AGPL-3.0 to its own XYCS-1.0 licence. It forbids distributing derivative works under the AGPL (clause 3.2b) and requires showing sponsors' advertising (clause 5) and sending a run counter to the author (clause 6). This is incompatible with both cii's licence and its network policy. The last version anything may be carried over from is therefore `7eb9bd0` of 9 December 2026. No code, lists or texts are taken from later versions; everything that entered cii earlier was received under AGPL-3.0.
 
-| Находка | Где | Решение в cii |
+| Finding | Where | Decision in cii |
 |---|---|---|
-| Базы рисков запрашиваются через прокси автора `ipinfo.check.place` | `ip.sh:706-1188` | только прямые запросы с ключом пользователя или офлайн-данные |
-| Счётчик `hits.xykt.de` | `ip.sh:378` | не переносится |
-| Отчёт загружается на `upload.check.place` (если не указан `-p`) | `ip.sh:2601` | не переносится |
-| Список DNSBL скачивается с GitHub или jsdelivr | `ip.sh:1783` | список встраивается, опрос с учётом FUP |
-| Проба 25-го порта через `nc` к smtp.mailgun.org | `ip.sh:1756` | своя реализация, адрес цели настраивается |
+| Risk databases are queried through the author's proxy `ipinfo.check.place` | `ip.sh:706-1188` | only direct requests with the user's key, or offline data |
+| Counter `hits.xykt.de` | `ip.sh:378` | not carried over |
+| The report is uploaded to `upload.check.place` (unless `-p` is given) | `ip.sh:2601` | not carried over |
+| The DNSBL list is downloaded from GitHub or jsdelivr | `ip.sh:1783` | the list is embedded, queries respect fair-use policies |
+| Port 25 probe through `nc` to smtp.mailgun.org | `ip.sh:1756` | own implementation, the target address is configurable |
 
 ## vernette/ipregion — MIT
 
-| Находка | Где | Решение в cii |
+| Finding | Where | Decision in cii |
 |---|---|---|
-| Встроены чужие ключи ipregistry, geoapify, air-port-codes | `ipregion.sh:268-327` | уровень C, исключено |
-| Демо-токен MaxMind со страницы демо | `ipregion.sh:2025-2040` | исключено; GeoLite2 — только с ключом пользователя |
-| `demo.ip-api.com` | `ipregion.sh:281` | исключено |
-| CLDR-справочник с jsdelivr при каждом запуске | `ipregion.sh:353` | встраивается |
-| Отладочный лог на x0.at или catbox (с подтверждением) | `ipregion.sh:1704-1738` | не переносится |
-| JSON-схема v2, тесты с подменой curl | `schema/`, `tests/` | образец для формата отчёта и тестов на фикстурах |
+| Other people's ipregistry, geoapify and air-port-codes keys are built in | `ipregion.sh:268-327` | tier C, excluded |
+| MaxMind demo token from the demo page | `ipregion.sh:2025-2040` | excluded; GeoLite2 only with the user's key |
+| `demo.ip-api.com` | `ipregion.sh:281` | excluded |
+| CLDR reference from jsdelivr on every run | `ipregion.sh:353` | embedded |
+| Debug log to x0.at or catbox (with confirmation) | `ipregion.sh:1704-1738` | not carried over |
+| JSON schema v2, tests with a substituted curl | `schema/`, `tests/` | a model for the report format and fixture-based tests |
 
 ## vernette/censorcheck — MIT
 
-Чистый: обращается только к проверяемым доменам, резолверам и дата-центрам Telegram. Основа модуля `censor`.
+Clean: it contacts only the domains being checked, resolvers and Telegram data centres. The basis of the `censor` module.
 
 ## masonr/yet-another-bench-script — WTFPL
 
-| Находка | Решение в cii |
+| Finding | Decision in cii |
 |---|---|
-| Geekbench сам загружает результаты на browser.geekbench.com | исключено |
-| fio и iperf3 скачиваются бинарниками с GitHub-релизов автора | свои реализации; системные fio/iperf3 — по флагу, если уже установлены |
-| `-s URL` отправляет JSON с результатами по указанному адресу | не переносится |
-| Список публичных iperf3-серверов | идея для `bench`, свой список |
+| Geekbench uploads results to browser.geekbench.com by itself | excluded |
+| fio and iperf3 are downloaded as binaries from the author's GitHub releases | own implementations; system fio/iperf3 behind a flag, if already installed |
+| `-s URL` sends JSON with the results to the given address | not carried over |
+| List of public iperf3 servers | an idea for `bench`, own list |
 
 ## teddysun/across (bench.sh, unixbench.sh) — Apache-2.0
 
-| Находка | Решение в cii |
+| Finding | Decision in cii |
 |---|---|
-| Ookla speedtest CLI скачивается с install.speedtest.net или с зеркала автора `dl.lamp.sh` при `--no-check-certificate` | не скачивается и не вызывается: лицензию за пользователя cii принять не может; скорость меряется через Cloudflare и iperf3 |
-| Автоматически передаётся `--accept-license --accept-gdpr` | не переносится |
-| UnixBench собирается из архива с `dl.lamp.sh` | исключено, вместо него свой CPU-тест |
-| `ipinfo.io` по HTTP | не используется |
+| Ookla speedtest CLI is downloaded from install.speedtest.net or from the author's mirror `dl.lamp.sh` with `--no-check-certificate` | neither downloaded nor called: cii cannot accept the licence on the user's behalf; speed is measured through Cloudflare and iperf3 |
+| `--accept-license --accept-gdpr` is passed automatically | not carried over |
+| UnixBench is built from an archive on `dl.lamp.sh` | excluded, replaced by an own CPU test |
+| `ipinfo.io` over HTTP | not used |
 
-## itdoginfo/russian-iperf3-servers — лицензии нет
+## itdoginfo/russian-iperf3-servers — no licence
 
-В репозитории нет лицензии, поэтому код и список не копируются. Список iperf3-серверов в cii собирается самостоятельно, по публичным данным операторов; список itdoginfo служит подсказкой, где искать.
+The repository has no licence, so neither the code nor the list is copied. The list of iperf3 servers in cii is put together independently from operators' public data; the itdoginfo list serves as a hint about where to look.
 
-## Журнал сверок
+## Comparison log
 
-### 23 декабря 2026
+### 23 December 2026
 
-| Проект | Последний коммит | Лицензия |
+| Project | Latest commit | Licence |
 |---|---|---|
-| vernette/ipregion | `2d8f047`, 3 декабря 2026 | MIT |
-| vernette/censorcheck | `b8a14de`, 22 октября 2026 | MIT |
-| xykt/IPQuality | `a859d1a`, 12 декабря 2026 | XYCS-1.0 с `4d535ad` |
-| lmc999/RegionRestrictionCheck | `b6d4a6f`, 8 декабря 2025 | AGPL-3.0 |
+| vernette/ipregion | `2d8f047`, 3 December 2026 | MIT |
+| vernette/censorcheck | `b8a14de`, 22 October 2026 | MIT |
+| xykt/IPQuality | `a859d1a`, 12 December 2026 | XYCS-1.0 since `4d535ad` |
+| lmc999/RegionRestrictionCheck | `b6d4a6f`, 8 December 2025 | AGPL-3.0 |
 
-Просмотрены изменения с ноября 2026, у RegionRestrictionCheck — с сентября 2025.
+Changes since November 2026 were reviewed; for RegionRestrictionCheck, since September 2025.
 
-| Изменение | Состояние в cii |
+| Change | State in cii |
 |---|---|
-| ipregion: страна Reddit со страницы `not-found`, ответ 403 — блокировка адреса | уже так |
-| ipregion: YouTube Premium по кнопке покупки в ответе innertube | уже так; текст «Premium is not available» тоже распознаётся |
-| ipregion: страна Claude из `api/bootstrap` | уже есть (`--extended`) |
-| ipregion: удалена проверка ip2location.com через токен со страницы | остаётся в cii на уровне B по решению владельца проекта: только с `--extended` и только для собственного адреса; причина удаления в ipregion не указана |
-| ipregion: список стран Gemini API переехал на `aistudio.google.com` | не касается: Gemini API проверяется запросом с ключом пользователя |
-| ipregion: реклама в YouTube по языку зрителя | не переносится: это не свойство адреса, ответ меняется от загрузки к загрузке |
-| ipregion: повтор запроса после быстрой ошибки | не переносится: результат показывается как есть |
-| IPQuality: IPQS убран, вместо него ipwhois.io через демо на сайте с чужим `Referer` | не переносится: уровень C; страну `ipwho.is` cii спрашивает напрямую |
-| IPQuality: повторный запрос Reddit под видом Chrome, результат «Limited» | не переносится: подмена User-Agent |
-| censorcheck: списки доменов, резолверы и дата-центры Telegram | без изменений |
-| RegionRestrictionCheck: регион Netflix из `id` рядом с `countryName` | уже так: берётся `requestCountry.id` |
+| ipregion: Reddit country from the `not-found` page, a 403 answer means the address is blocked | already so |
+| ipregion: YouTube Premium by the purchase button in the innertube answer | already so; the text "Premium is not available" is recognised too |
+| ipregion: Claude country from `api/bootstrap` | already there (`--extended`) |
+| ipregion: the ip2location.com check through a token from the page was removed | stays in cii at tier B by decision of the project owner: only with `--extended` and only for one's own address; ipregion gives no reason for the removal |
+| ipregion: the Gemini API country list moved to `aistudio.google.com` | not relevant: the Gemini API is checked by a request with the user's key |
+| ipregion: YouTube advertising by the viewer's language | not carried over: this is not a property of the address, the answer changes from load to load |
+| ipregion: repeating a request after a quick error | not carried over: the result is shown as is |
+| IPQuality: IPQS removed, ipwhois.io used instead through a site demo with someone else's `Referer` | not carried over: tier C; cii asks `ipwho.is` for the country directly |
+| IPQuality: a second Reddit request posing as Chrome, result "Limited" | not carried over: User-Agent spoofing |
+| censorcheck: domain lists, resolvers and Telegram data centres | no changes |
+| RegionRestrictionCheck: Netflix region from the `id` next to `countryName` | already so: `requestCountry.id` is used |
