@@ -13,7 +13,6 @@ import (
 const (
 	socialWidth  = 1280
 	socialHeight = 640
-	socialCols   = 118
 	socialHead   = `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">
 <rect x="0" y="0" width="%d" height="%d" fill="#010409"/>
 <g font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" fill="#e6edf3">
@@ -25,13 +24,13 @@ const (
 <text x="64" y="556" font-size="20" fill-opacity="0.6">one static binary, AGPL-3.0</text>
 <text x="64" y="588" font-size="20" fill-opacity="0.6">github.com/arngory/cii</text>
 </g>
-<svg x="520" y="92" width="744" height="456" `
+<svg x="520" y="40" width="744" height="560" `
 )
 
 var demoOpen = regexp.MustCompile(`^<svg [^>]*viewBox="([^"]+)">`)
 
 func social() ([]byte, error) {
-	demo, err := report.DemoSVG("en", socialCols)
+	demo, err := report.SocialSVG()
 	if err != nil {
 		return nil, err
 	}

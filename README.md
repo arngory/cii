@@ -15,7 +15,7 @@
 
 <picture>
   <source media="(max-width: 700px)" srcset="docs/img/demo-en-narrow.svg">
-  <img src="docs/img/demo-en.svg" alt="A sample cii report on invented data" width="1023">
+  <img src="docs/img/demo-en.svg" alt="A sample cii report on invented data" width="1074">
 </picture>
 
 ## Run

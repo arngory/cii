@@ -302,6 +302,8 @@ func writeServiceGrid(w io.Writer, c paint, m marks, width int, fams []fam, keep
 	writeGrid2(w, c, m, width, cols, verdicts)
 }
 
+const columnGap = 3
+
 func writeGrid2(w io.Writer, c paint, m marks, width int, cols []column, verdicts [][]string) {
 	if len(cols) == 0 {
 		return
@@ -353,7 +355,7 @@ func writeGrid2(w io.Writer, c paint, m marks, width int, cols []column, verdict
 				it.plain += d
 				it.styled += c.dim(d)
 			}
-			widths[gi] = max(widths[gi], utf8.RuneCountInString(it.plain)+3)
+			widths[gi] = max(widths[gi], utf8.RuneCountInString(it.plain)+columnGap)
 			items = append(items, it)
 		}
 		sections[gi] = items
@@ -366,7 +368,7 @@ func writeGrid2(w io.Writer, c paint, m marks, width int, cols []column, verdict
 	}
 	for gi, g := range groups {
 		cw := cell
-		if wide(g) || long[gi] || cw == 0 {
+		if wide(g) || long[gi] || cw == 0 || width-labelWidth-2+columnGap < 2*cw {
 			cw = widths[gi]
 		}
 		writeColumns(w, c.bold(pad(groupTitle(g), labelWidth))+"  ", labelWidth+2, width, cw, sections[gi])
@@ -431,7 +433,7 @@ func writeColumns(w io.Writer, label string, labelWidth, width, cell int, items 
 	if len(items) == 0 {
 		return
 	}
-	perRow := max(1, (width-labelWidth)/cell)
+	perRow := max(1, (width-labelWidth+columnGap)/cell)
 	rows := (len(items) + perRow - 1) / perRow
 	var b strings.Builder
 	for row := 0; row < rows; row++ {
