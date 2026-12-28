@@ -55,7 +55,8 @@
 - [x] Path MTU by probes with fragmentation forbidden: raw or ping socket, black hole detected by missing notices (Linux and macOS; verified on a Linux test bench)
 - [x] Path MTU on Windows over IPv4 through the system ICMP API, without administrator rights; over IPv6 the API cannot forbid fragmentation
 - [x] Tests on macOS and Windows in CI
-- [ ] Checking path MTU on a live network under macOS and Windows
+- [x] Checking path MTU on a live network under macOS (IPv4)
+- [ ] Checking path MTU on a live network under Windows
 - [x] Own resolver for the checks (`--dns`, `dns` in the config): DNS-over-TLS presets, own address; checks of the system resolver stay on the system one
 - [x] DNS-over-HTTPS for `--dns` (`https://quad9`, `https://ADDRESS/PATH#NAME`)
 - [x] DNS exit: which resolver the queries leave to the internet through (Akamai and Google whoami records), leaks in `cii analyze`
