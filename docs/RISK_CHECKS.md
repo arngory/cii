@@ -1,106 +1,106 @@
-# Репутация адреса, DNSBL и почта
+# Address reputation, DNSBL and mail
 
-[English version](en/RISK_CHECKS.md)
+[Русская версия](ru/RISK_CHECKS.md)
 
-Модуль `risk` отвечает на вопрос «как этот адрес выглядит со стороны»: считают ли его VPN, прокси или дата-центром, числится ли он в чёрных списках рассылок, открыт ли исходящий 25-й порт, входит ли он в известные диапазоны Tor и облаков. Источники идей — [xykt/IPQuality](https://github.com/xykt/IPQuality) и его список DNSBL; в отличие от оригинала, ничего не идёт через серверы автора, а платные базы работают только с вашими ключами. Отключается флагом `--no-risk`; в режиме `--offline` остаётся только офлайн-часть.
+The `risk` module answers the question "what does this address look like from the outside": whether it is considered a VPN, a proxy or a data centre, whether it is on mail blocklists, whether outbound port 25 is open, whether it falls within known Tor and cloud ranges. The ideas come from [xykt/IPQuality](https://github.com/xykt/IPQuality) and its DNSBL list; unlike the original, nothing goes through the author's servers, and the paid databases work only with your keys. It is disabled with the `--no-risk` flag; in `--offline` mode only the offline part remains.
 
-Статусы: `yes` — чисто, `no` — есть флаги или адрес в списке, `partial` — адрес в диапазоне облака или CDN (это не плохо, но для многих сервисов такой адрес «серверный»), `?` — источник недоступен или не ответил по существу, `!` — ошибка.
+Statuses: `yes` — clean, `no` — there are flags or the address is listed, `partial` — the address is in a cloud or CDN range (this is not bad, but for many services such an address is a "server" one), `?` — the source is unavailable or gave no substantive answer, `!` — error.
 
-## Репутация (группа Reputation)
+## Reputation (the Reputation group)
 
-| Сервис | Ключ | Запрос | Как читается |
+| Service | Key | Request | How it is read |
 |---|---|---|---|
-| proxycheck.io | не нужен; `proxycheck_key` снимает дневной лимит | `GET proxycheck.io/v3/{ip}?tag=0` (API v3; `tag=0` — запрос не сохраняется в истории аккаунта) | `detections`: VPN, Tor, прокси, `compromised` или `risk ≥ 67` → `no`; детали: оператор VPN (`operator.name`), тип сети, риск и период обнаружений `first_seen…last_seen`; флаг хостинга — из `detections.hosting` |
-| ipapi.is | **нужен** `ipapi_is_key`: без ключа API отдаёт только гео, без флагов | `GET api.ipapi.is/?q={ip}` | `is_vpn`, `is_proxy`, `is_tor`, `is_abuser` → `no`; заметки: дата-центр, тип компании |
-| AbuseIPDB | **нужен** `abuseipdb_key` | `GET api.abuseipdb.com/api/v2/check` (ключ в заголовке `Key`) | `isTor` или `abuseConfidenceScore ≥ 25` → `no`; заметки: число жалоб за 90 дней, тип использования |
-| IPQualityScore | **нужен** `ipqs_key` | `GET ipqualityscore.com/api/json/ip/<key>/{ip}` | VPN, Tor, прокси, `recent_abuse`, `bot_status`, `fraud_score ≥ 75` → `no` |
-| ipdata | **нужен** `ipdata_key` | `GET api.ipdata.co/{ip}?fields=…&api-key=` | `threat.*`: Tor, прокси, известный атакующий/абьюзер → `no`; заметки: дата-центр, iCloud Private Relay, блок-листы |
+| proxycheck.io | not needed; `proxycheck_key` lifts the daily limit | `GET proxycheck.io/v3/{ip}?tag=0` (API v3; `tag=0` — the request is not saved in the account history) | `detections`: VPN, Tor, proxy, `compromised` or `risk ≥ 67` → `no`; details: the VPN operator (`operator.name`), network type, risk and the detection period `first_seen…last_seen`; the hosting flag comes from `detections.hosting` |
+| ipapi.is | `ipapi_is_key` is **required**: without a key the API returns only geo, without flags | `GET api.ipapi.is/?q={ip}` | `is_vpn`, `is_proxy`, `is_tor`, `is_abuser` → `no`; notes: data centre, company type |
+| AbuseIPDB | `abuseipdb_key` is **required** | `GET api.abuseipdb.com/api/v2/check` (the key is in the `Key` header) | `isTor` or `abuseConfidenceScore ≥ 25` → `no`; notes: the number of reports in 90 days, usage type |
+| IPQualityScore | `ipqs_key` is **required** | `GET ipqualityscore.com/api/json/ip/<key>/{ip}` | VPN, Tor, proxy, `recent_abuse`, `bot_status`, `fraud_score ≥ 75` → `no` |
+| ipdata | `ipdata_key` is **required** | `GET api.ipdata.co/{ip}?fields=…&api-key=` | `threat.*`: Tor, proxy, known attacker/abuser → `no`; notes: data centre, iCloud Private Relay, blocklists |
 
-Ключ IPQS стоит в пути запроса, а не в query-строке; чтобы он не попал в журнал и ошибки, cii не выводит URL этого запроса целиком. Остальные ключи вычищаются стандартным `StripSecrets`.
+The IPQS key sits in the request path, not in the query string; to keep it out of the network ledger and errors, cii does not print the URL of this request in full. The other keys are stripped by the standard `StripSecrets`.
 
-## Уровень B: страницы сервисов без ключа (`--extended`)
+## Tier B: service pages without a key (`--extended`)
 
-Экспериментальный режим для тех, у кого нет ключей. cii берёт данные так же, как их видит посетитель сайта: один запрос на сервис за запуск, честный User-Agent, без обхода капчи и без чужих ключей. Это не публичные API: условия сайтов обычно не рассчитаны на автоматические запросы, а формат может поменяться без предупреждения. Тогда проверка покажет `?` или `!`, остальные результаты от этого не пострадают. Проверки помечены `*`, как и остальной уровень B.
+An experimental mode for those who have no keys. cii takes the data the same way a site visitor sees it: one request per service per run, an honest User-Agent, no CAPTCHA bypass and no one else's keys. These are not public APIs: the sites' terms are usually not meant for automated requests, and the format may change without notice. In that case the check shows `?` or `!`, and the other results are not affected. The checks are marked with `*`, like the rest of tier B.
 
-| Сервис | Запрос | Что берётся |
+| Service | Request | What is taken |
 |---|---|---|
-| ipinfo.io | `GET ipinfo.io/widget/demo/{ip}` — JSON демо-виджета с сайта | флаги `privacy` (VPN, прокси, Tor, хостинг, relay), тип ASN и компании, мобильная сеть |
-| Scamalytics | `GET scamalytics.com/ip/{ip}` — страница проверки адреса (HTML) | Fraud Score и уровень риска, строки VPN, Tor, Server, Public/Web/Residential Proxy, Search Engine Robot, внешние списки (Firehol, IP2ProxyLite, IPsum, Spamhaus, X4Bnet) |
-| ip2location.com | `GET www.ip2location.com/`, затем `POST api.ip2location.io/query/` | главная страница показывает посетителю его собственный адрес: cii берёт из неё одноразовый токен страницы и запрашивает тем же способом, что и её скрипт (без заголовков `Origin` и `Referer`: сервис отвечает и без них), только для проверяемого адреса (если страница показывает другой, проверка даёт `?`). Usage Type, Fraud Score, Is Proxy и тип прокси (VPN, TOR, DCH — дата-центр, SES — поисковый робот, остальные — прокси), Security Threat. Путь проверен только по разметке страницы, а не прогоном против сайта; если сервис не примет запрос без заголовков браузера, проверка даст `?` |
+| ipinfo.io | `GET ipinfo.io/widget/demo/{ip}` — the JSON of the demo widget from the site | the `privacy` flags (VPN, proxy, Tor, hosting, relay), ASN type and company type, mobile network |
+| Scamalytics | `GET scamalytics.com/ip/{ip}` — the address lookup page (HTML) | Fraud Score and risk level, the lines VPN, Tor, Server, Public/Web/Residential Proxy, Search Engine Robot, external lists (Firehol, IP2ProxyLite, IPsum, Spamhaus, X4Bnet) |
+| ip2location.com | `GET www.ip2location.com/`, then `POST api.ip2location.io/query/` | the home page shows the visitor their own address: cii takes the page's one-time token from it and queries the same way the page's script does (without the `Origin` and `Referer` headers: the service answers without them too), only for the address being checked (if the page shows a different one, the check gives `?`). Usage Type, Fraud Score, Is Proxy and the proxy type (VPN, TOR, DCH — data centre, SES — search engine robot, the rest — proxy), Security Threat. The path has been verified only against the page markup, not by a run against the site; if the service does not accept a request without browser headers, the check gives `?` |
 
-Не включены: AbuseIPDB и DB-IP (страницы закрыты проверкой Cloudflare), IPQualityScore (страница проверки закрыта капчей), ipdata и ipregistry (демо на сайтах работает через ключ, вшитый в страницу, — это чужой ключ).
+Not included: AbuseIPDB and DB-IP (the pages are behind a Cloudflare check), IPQualityScore (the lookup page is behind a CAPTCHA), ipdata and ipregistry (the demo on the sites works through a key embedded in the page — that is someone else's key).
 
-## Профиль адреса
+## Address profile
 
-Разделы 1–4 отчёта IPQuality (страна регистрации и совпадение с геолокацией, тип адреса, оценки риска, факторы риска) cii собирает из ответов, которые и так получает: GeoIP-провайдеров из модуля `region` и источников репутации выше. Отдельных запросов профиль не делает.
+Sections 1–4 of the IPQuality report (country of registration and whether it matches the geolocation, address type, risk scores, risk factors) are assembled by cii from responses it receives anyway: those of the GeoIP providers from the `region` module and of the reputation sources above. The profile makes no separate requests.
 
-| Источник | Ключ | Тип | Оценка | Флаги |
+| Source | Key | Type | Score | Flags |
 |---|---|---|---|---|
-| RDAP (RIR) | — | — | — | страна регистрации |
-| ipquery.io | — | мобильная сеть | `risk_score` | прокси, VPN, Tor, хостинг |
-| ip2location.io | необязательно | — | — | прокси |
-| ip-api.com | — | мобильная сеть | — | прокси, хостинг |
-| proxycheck.io | необязательно | тип из ответа (Residential, Business, Wireless, Hosting) | `risk` | прокси, VPN, Tor, хостинг |
-| ipapi.is | нужен | `asn.type`, тип компании | `abuser_score` × 100 | прокси, VPN, Tor, хостинг, абьюзер, бот |
-| AbuseIPDB | нужен | `usageType` | `abuseConfidenceScore` | Tor, абьюзер (оценка ≥ 25) |
-| IPQualityScore | нужен | `connection_type` | `fraud_score` | прокси, VPN, Tor, абьюзер (`recent_abuse`), бот |
-| ipdata | нужен | `asn.type` | `threat_score`, если есть в ответе | прокси, VPN (если есть в ответе), Tor, хостинг, абьюзер |
-| ipregistry.co | нужен | тип подключения, тип компании | — | прокси, VPN, Tor, облако, абьюзер |
-| ipinfo.io (уровень B) | — | тип ASN и компании, мобильная сеть | — | прокси, VPN, Tor, хостинг |
-| Scamalytics (уровень B) | — | тип подключения | Fraud Score | прокси, VPN, Tor, хостинг, абьюзер (внешние списки), бот |
-| ip2location.com (уровень B) | — | Usage Type | Fraud Score | прокси, VPN, Tor, хостинг, бот, абьюзер (Security Threat) |
+| RDAP (RIR) | — | — | — | country of registration |
+| ipquery.io | — | mobile network | `risk_score` | proxy, VPN, Tor, hosting |
+| ip2location.io | optional | — | — | proxy |
+| ip-api.com | — | mobile network | — | proxy, hosting |
+| proxycheck.io | optional | the type from the response (Residential, Business, Wireless, Hosting) | `risk` | proxy, VPN, Tor, hosting |
+| ipapi.is | required | `asn.type`, company type | `abuser_score` × 100 | proxy, VPN, Tor, hosting, abuser, bot |
+| AbuseIPDB | required | `usageType` | `abuseConfidenceScore` | Tor, abuser (score ≥ 25) |
+| IPQualityScore | required | `connection_type` | `fraud_score` | proxy, VPN, Tor, abuser (`recent_abuse`), bot |
+| ipdata | required | `asn.type` | `threat_score`, if present in the response | proxy, VPN (if present in the response), Tor, hosting, abuser |
+| ipregistry.co | required | connection type, company type | — | proxy, VPN, Tor, cloud, abuser |
+| ipinfo.io (tier B) | — | ASN type and company type, mobile network | — | proxy, VPN, Tor, hosting |
+| Scamalytics (tier B) | — | connection type | Fraud Score | proxy, VPN, Tor, hosting, abuser (external lists), bot |
+| ip2location.com (tier B) | — | Usage Type | Fraud Score | proxy, VPN, Tor, hosting, bot, abuser (Security Threat) |
 
-Типы приводятся к одному набору: ISP, mobile, hosting, business, education, government, CDN. Оценки — от 0 до 100, чем больше, тем хуже. Уровень (very low … very high) у каждой базы свой: где база называет его сама, берётся её название (Scamalytics: `risk`, ipapi.is: подпись в `abuser_score`); где публикует пороги — её пороги (proxycheck.io: 34 и 67; IPQualityScore: 75 «suspicious», 85 «high», 90; AbuseIPDB: 25, 75, 100); у остальных — общая шкала 10/25/50/75. Поэтому IPQS 62 — это low, а proxycheck 62 — medium. Флаг засчитывается источнику, только если тот действительно о нём сообщил: «прокси 1/4» значит, что о прокси высказались четыре источника и один его нашёл.
+The types are reduced to one set: ISP, mobile, hosting, business, education, government, CDN. The scores range from 0 to 100; the higher, the worse. The level (very low … very high) is specific to each database: where the database names it itself, its name is used (Scamalytics: `risk`, ipapi.is: the label in `abuser_score`); where it publishes thresholds, its thresholds are used (proxycheck.io: 34 and 67; IPQualityScore: 75 "suspicious", 85 "high", 90; AbuseIPDB: 25, 75, 100); for the rest, the common scale 10/25/50/75 is used. That is why IPQS 62 is low, while proxycheck 62 is medium. A flag is credited to a source only if the source actually reported on it: "proxy 1/4" means that four sources gave an opinion on proxy and one of them found it.
 
-Страна регистрации берётся из RDAP и в вердикт страны не входит. Если она совпадает с вердиктом, адрес помечается `geo-consistent`, иначе `geo-discrepant` (в IPQuality — «原生IP» и «广播IP»): так обычно выглядят адреса, которые зарегистрированы в одной стране, а анонсируются и используются в другой.
+The country of registration is taken from RDAP and is not part of the country verdict. If it matches the verdict, the address is marked `geo-consistent`, otherwise `geo-discrepant` (in IPQuality — "原生IP" and "广播IP"): this is what addresses usually look like when they are registered in one country but announced and used in another.
 
-На экране профиль занимает левую панель «IP quality»: адрес, строка «Reach», если к заметной части адресатов по этому стеку нет маршрута (не меньше 5 и не меньше четверти проверок упали с `network unreachable`; сами проверки при этом выполняются все), ASN и место, страна регистрации с пометкой и три секции по источникам — **Type** (цветные метки ISP, MOB, BIZ, EDU, GOV, HOST, CDN для типа адреса и компании; колонка компании появляется, только если её тип назвал хотя бы один источник), **Score** (оценка, полоска из пяти делений и уровень по шкале этой базы) и **Factors** (страна по мнению источника и флаги). Под таблицей остаются только источники репутации, которые что-то нашли, не ответили по существу или вернули ошибку; чистые ответы уже учтены в таблице. Таблица по каждому источнику — в `--debug` («IP profile»), в JSON — поле `profile` у адреса и `facts` у каждой проверки.
+On screen the profile occupies the left panel, "IP quality": the address, a "Reach" line when a noticeable share of destinations has no route over this stack (at least 5 and at least a quarter of the checks failed with `network unreachable`; all checks still run), ASN and location, the country of registration with its mark, and three sections by source — **Type** (coloured labels ISP, MOB, BIZ, EDU, GOV, HOST, CDN for the address type and the company type; the company column appears only when at least one source named a company type), **Score** (the score, a bar of five segments and the level on that database's scale) and **Factors** (the country according to the source, and the flags). Below the table only those reputation sources remain that found something, gave no substantive answer or returned an error; clean answers are already counted in the table. The table for each source is in `--debug` ("IP profile"); in JSON it is the `profile` field of the address and `facts` of each check.
 
-Без ключей профиль строится по ipquery.io, ip2location.io, ip-api.com, proxycheck.io и RDAP: страна регистрации, тип адреса от proxycheck.io (и «mobile» от ipquery.io и ip-api.com), две оценки и флаги прокси, VPN, Tor и хостинга. Тип компании без ключа называет только ipinfo.io в расширенном режиме (`--extended`); с ключами — ipapi.is и ipregistry.co. Флаги абьюзера и бота дают источники с ключами и страницы уровня B.
+Without keys the profile is built from ipquery.io, ip2location.io, ip-api.com, proxycheck.io and RDAP: the country of registration, the address type from proxycheck.io (and "mobile" from ipquery.io and ip-api.com), two scores and the proxy, VPN, Tor and hosting flags. Without a key the company type is named only by ipinfo.io in extended mode (`--extended`); with keys, by ipapi.is and ipregistry.co. The abuser and bot flags come from sources with keys and from the tier B pages.
 
 ## DNSBL
 
-Запросы идут через системный резолвер (`netx.LookupHost`), каждая зона — одно обращение `reversed-ip.<зона>`; IPv6 — в nibble-формате для зон, которые его поддерживают. Параллельность ограничена восемью. Список зон короткий и состоит только из тех, чьи условия допускают бесплатные запросы:
+Queries go through the system resolver (`netx.LookupHost`), each zone is a single lookup of `reversed-ip.<zone>`; IPv6 is in nibble format for the zones that support it. Concurrency is limited to eight. The list of zones is short and consists only of those whose terms allow free queries:
 
-| Зона | Что ловит | Особенности |
+| Zone | What it catches | Specifics |
 |---|---|---|
-| `zen.spamhaus.org` | SBL, CSS, XBL, PBL | **не опрашивается через публичные резолверы** (8.8.8.8, 1.1.1.1, 9.9.9.9 и т.п. — Spamhaus на такие запросы отвечает заглушкой `127.255.255.x` и считает их нарушением). cii читает `/etc/resolv.conf`; если резолвер публичный, зона помечается `?` с пояснением. С `--dns` смотрится выбранный сервер: пресеты публичные, свой резолвер нужно задать адресом |
-| `bl.spamcop.net` | жалобы пользователей SpamCop | |
+| `zen.spamhaus.org` | SBL, CSS, XBL, PBL | **not queried through public resolvers** (8.8.8.8, 1.1.1.1, 9.9.9.9 and the like — Spamhaus answers such queries with the stub `127.255.255.x` and treats them as a violation). cii reads `/etc/resolv.conf`; if the resolver is public, the zone is marked `?` with an explanation. With `--dns` the chosen server is what counts: the presets are public, so give your own resolver as an address |
+| `bl.spamcop.net` | SpamCop user reports | |
 | `psbl.surriel.com` | PSBL | |
-| `bl.mailspike.net` | репутация Mailspike | коды `127.0.0.10–14` — уровни репутации, в список не засчитываются |
-| `dnsbl.dronebl.org` | боты, прокси, скомпрометированные узлы | в деталях расшифровывается тип (`SOCKS proxy`, `botnet`, …) |
-| `dnsbl-1.uceprotect.net` | UCEPROTECT уровень 1 | |
+| `bl.mailspike.net` | Mailspike reputation | the codes `127.0.0.10–14` are reputation levels and are not counted as a listing |
+| `dnsbl.dronebl.org` | bots, proxies, compromised hosts | the details spell out the type (`SOCKS proxy`, `botnet`, …) |
+| `dnsbl-1.uceprotect.net` | UCEPROTECT level 1 | |
 | `all.s5h.net` | s5h.net | |
 
-Ответ `NXDOMAIN` — «не в списке» (`yes`), `127.0.0.2+` — «в списке» (`no`) с расшифровкой кода, `127.255.255.x` — отказ оператора (`?`, никогда не «чисто»), таймаут — `!`. Большой список IPQuality (400+ зон) сознательно не переносится: большинство этих зон мертвы, у части платные условия, и массовый опрос нарушает FUP.
+The answer `NXDOMAIN` means "not listed" (`yes`), `127.0.0.2+` means "listed" (`no`) with the code decoded, `127.255.255.x` is a refusal by the operator (`?`, never "clean"), a timeout is `!`. The large IPQuality list (400+ zones) is deliberately not ported: most of those zones are dead, some have paid terms, and mass querying violates the FUP.
 
-## Обратный DNS (группа Network)
+## Reverse DNS (the Network group)
 
-`Reverse DNS`: PTR-запись проверяемого адреса через системный резолвер (`netx.LookupAddr`, правила `*.in-addr.arpa` и `*.ip6.arpa`; в журнал попадает только шаблон, не адрес). Имя хоста показывается строкой `PTR` в панели «IP quality»: по нему часто видно тип адреса (`dsl-…`, `pool-…`, `static-…`, облачные имена). Нет записи — `?` «no PTR record». С `--mask` имя скрывается целиком, потому что в нём часто записан сам адрес. При прокси запрос не выполняется.
+`Reverse DNS`: the PTR record of the address being checked, via the system resolver (`netx.LookupAddr`, the rules `*.in-addr.arpa` and `*.ip6.arpa`; only the pattern goes into the network ledger, not the address). The host name is shown in the `PTR` line of the "IP quality" panel: it often reveals the address type (`dsl-…`, `pool-…`, `static-…`, cloud names). No record — `?` "no PTR record". With `--mask` the name is hidden entirely, because the address itself is often written in it. With a proxy the query is not made.
 
-## Почта (группа Mail)
+## Mail (the Mail group)
 
-`Outbound SMTP (25)`: TCP-соединение к `gmail-smtp-in.l.google.com:25` (цель настраивается), чтение баннера, `QUIT`. Баннер `220` → `yes`; отказ, сброс или таймаут → `no` с причиной. Это ответ на вопрос «может ли этот хост отправлять почту напрямую», не более.
+`Outbound SMTP (25)`: a TCP connection to `gmail-smtp-in.l.google.com:25` (the target is configurable), reading the banner, `QUIT`. A `220` banner → `yes`; a refusal, a reset or a timeout → `no` with the reason. This answers the question "can this host send mail directly", and nothing more.
 
-## Известные диапазоны (группа Network, офлайн)
+## Known ranges (the Network group, offline)
 
-Данные скачиваются только командой `cii data update` (по умолчанию вместе с базами DB-IP) и только у первоисточников; при проверке cii в сеть за ними не ходит. Формат хранения — `data/risk/<id>.txt`: по одной строке `CIDR<TAB>подпись`, плюс `manifest.json` с датой, размером, sha256 и числом префиксов. Идентификаторы для `cii data update`: `risk:tor-exits`, `risk:aws`, `risk:gcp`, `risk:oracle`, `risk:cloudflare`, `risk:digitalocean`, `risk:spamhaus-drop`, `risk:peeringdb`. У PeeringDB формат другой: строка `AS<номер><TAB>типы сети`.
+The data is downloaded only by the `cii data update` command (by default together with the DB-IP databases) and only from the original sources; during a check cii does not go to the network for it. The storage format is `data/risk/<id>.txt`: one `CIDR<TAB>label` entry per line, plus a `manifest.json` with the date, size, sha256 and number of prefixes. Identifiers for `cii data update`: `risk:tor-exits`, `risk:aws`, `risk:gcp`, `risk:oracle`, `risk:cloudflare`, `risk:digitalocean`, `risk:spamhaus-drop`, `risk:peeringdb`. PeeringDB has a different format: a line is `AS<number><TAB>network types`.
 
-| Источник | Что | Лицензия/условия |
+| Source | What | Licence/terms |
 |---|---|---|
-| `check.torproject.org/torbulkexitlist` | выходные узлы Tor | публичные данные Tor Project |
-| `ip-ranges.amazonaws.com/ip-ranges.json` | AWS по сервисам и регионам | публикуется AWS для allow-листов |
-| `www.gstatic.com/ipranges/cloud.json` | Google Cloud по регионам | публикуется Google |
-| `docs.oracle.com/…/public_ip_ranges.json` | Oracle Cloud | публикуется Oracle |
-| `www.cloudflare.com/ips-v4`, `ips-v6` | Cloudflare | публикуется Cloudflare |
-| `www.digitalocean.com/geo/google.csv` | DigitalOcean (geofeed RFC 8805) | публикуется DigitalOcean |
-| `www.spamhaus.org/drop/drop_v4.json`, `drop_v6.json` | Spamhaus DROP: угнанные и отданные под спам или киберпреступность сети | бесплатно по условиям Spamhaus DROP |
-| `www.peeringdb.com/api/net?fields=asn,info_types` | тип сети по ASN (Cable/DSL/ISP, NSP, Content, Enterprise, Educational/Research, Government…) | правила PeeringDB: для своих целей (диагностика, исследование сети), данные нельзя передавать другим оптом — поэтому cii только скачивает их по вашей команде и не встраивает в сборки |
+| `check.torproject.org/torbulkexitlist` | Tor exit nodes | public data of the Tor Project |
+| `ip-ranges.amazonaws.com/ip-ranges.json` | AWS by service and region | published by AWS for allow-lists |
+| `www.gstatic.com/ipranges/cloud.json` | Google Cloud by region | published by Google |
+| `docs.oracle.com/…/public_ip_ranges.json` | Oracle Cloud | published by Oracle |
+| `www.cloudflare.com/ips-v4`, `ips-v6` | Cloudflare | published by Cloudflare |
+| `www.digitalocean.com/geo/google.csv` | DigitalOcean (RFC 8805 geofeed) | published by DigitalOcean |
+| `www.spamhaus.org/drop/drop_v4.json`, `drop_v6.json` | Spamhaus DROP: networks that were hijacked or handed over to spam or cybercrime | free under the Spamhaus DROP terms |
+| `www.peeringdb.com/api/net?fields=asn,info_types` | network type by ASN (Cable/DSL/ISP, NSP, Content, Enterprise, Educational/Research, Government…) | PeeringDB rules: for your own purposes (diagnostics, network research), the data may not be passed on to others in bulk — so cii only downloads it at your command and does not embed it in builds |
 
-Попадание в Tor или Spamhaus DROP → `no`, в облако или CDN → `partial` с подписью (например, `AWS EC2 eu-central-1`), иначе `yes`. Проверяются только списки, которые есть в `manifest.json` и чьи файлы на месте; в чистом результате они перечислены («not in: tor-exits, aws, …»). Если ни один список не скачан, строка не показывается.
+A hit in Tor or Spamhaus DROP → `no`, in a cloud or CDN → `partial` with a label (for example, `AWS EC2 eu-central-1`), otherwise `yes`. Only the lists that are present in `manifest.json` and whose files are in place are checked; in a clean result they are listed ("not in: tor-exits, aws, …"). If no list has been downloaded, the line is not shown.
 
-PeeringDB работает иначе: по ASN адреса из локальной базы (DB-IP ASN или IPinfo Lite) находится тип сети, он попадает строкой `PeeringDB` в секцию Type панели «IP quality» (Cable/DSL/ISP и NSP → ISP, Content и Network Services → HOST, Enterprise и Non-Profit → BIZ, Educational/Research → EDU, Government → GOV). Это единственный тип адреса, который cii знает без сети и ключей. Если AS в PeeringDB нет — так бывает у многих домашних провайдеров и небольших хостеров, — строка выводится со знаком `✓` и пометкой «has no PeeringDB record»: это факт, а не сбой. Знак `?` остаётся только для случая, когда ASN неизвестен (нет базы DB-IP ASN). Если сам список не скачан, строки нет, а `peeringdb` перечисляется в пометке «not downloaded» строки `Known ranges` вместе с остальными нескачанными списками (`cii data update risk:peeringdb`). FireHOL не подключается: его наборы собраны из списков с разными, местами несовместимыми условиями; самый полезный из них по смыслу, Spamhaus DROP, берётся напрямую у Spamhaus.
+PeeringDB works differently: the network type is looked up by the address's ASN from a local database (DB-IP ASN or IPinfo Lite), and it appears as the `PeeringDB` line in the Type section of the "IP quality" panel (Cable/DSL/ISP and NSP → ISP, Content and Network Services → HOST, Enterprise and Non-Profit → BIZ, Educational/Research → EDU, Government → GOV). This is the only address type that cii knows without the network and without keys. If the AS is not in PeeringDB — the case for many residential providers and small hosters — the line is printed with `✓` and the note "has no PeeringDB record": this is a fact, not a failure. The `?` sign is left only for an unknown ASN (there is no DB-IP ASN database). If the list itself has not been downloaded, there is no line, and `peeringdb` is named in the "not downloaded" note of the `Known ranges` line together with the other lists that are missing (`cii data update risk:peeringdb`). FireHOL is not included: its sets are assembled from lists with different, in places incompatible, terms; the most useful of them in substance, Spamhaus DROP, is taken directly from Spamhaus.
 
-## Прокси
+## Proxy
 
-При `--proxy` DNS-запросы и прямые TCP-соединения запрещены (они раскрыли бы реальный адрес), поэтому DNSBL и SMTP дают `?` с причиной; HTTP-проверки репутации работают через прокси как обычно.
+With `--proxy`, DNS queries and direct TCP connections are forbidden (they would reveal the real address), so DNSBL and SMTP give `?` with the reason; the HTTP reputation checks work through the proxy as usual.

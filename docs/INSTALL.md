@@ -1,10 +1,10 @@
-# Установка
+# Installation
 
-[English version](en/INSTALL.md)
+[Русская версия](ru/INSTALL.md)
 
-## Одной командой
+## In one line
 
-Linux и macOS (архитектура определяется сама):
+Linux and macOS (the architecture is picked automatically):
 
 ```bash
 curl -fsSLo cii "https://github.com/arngory/cii/releases/latest/download/cii-$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/armv7l/arm-7/;s/i[3-6]86/386/')" && chmod +x cii && ./cii
@@ -16,17 +16,17 @@ Windows (PowerShell):
 iwr https://github.com/arngory/cii/releases/latest/download/cii-windows-amd64.exe -OutFile cii.exe; .\cii.exe
 ```
 
-Команда скачивает бинарник последнего релиза с GitHub в текущий каталог и запускает его. На роутере её удобно выполнить из `/tmp`: бинарник останется только в памяти. Для mips/mipsle и других архитектур имя файла смотрите на [странице релиза](https://github.com/arngory/cii/releases/latest).
+The command downloads the latest release binary from GitHub into the current directory and runs it. On a router, run it from `/tmp` so the binary only lives in memory. For mips/mipsle and other targets, pick the file name from the [release page](https://github.com/arngory/cii/releases/latest).
 
-Локальные базы DB-IP (страна и ASN без обращений к сервисам, подписи хопов в `cii route`) скачиваются один раз:
+Local DB-IP databases (country and ASN without asking services, hop labels in `cii route`) are fetched once:
 
 ```bash
 ./cii data update
 ```
 
-## Менеджеры пакетов и Docker
+## Package managers and Docker
 
-Homebrew (macOS и Linux):
+Homebrew (macOS and Linux):
 
 ```bash
 brew tap arngory/cii https://github.com/arngory/cii
@@ -42,17 +42,17 @@ Scoop (Windows):
 scoop bucket add cii https://github.com/arngory/cii; scoop install cii
 ```
 
-Формула и манифест лежат в этом же репозитории (`Formula/`, `bucket/`), их обновляет релизный workflow.
+The formula and manifest live in this repository (`Formula/`, `bucket/`) and are updated by the release workflow.
 
-Docker (образ `ghcr.io/arngory/cii`, amd64 и arm64, собирается из тех же бинарников):
+Docker (image `ghcr.io/arngory/cii`, amd64 and arm64, built from the same binaries):
 
 ```bash
 docker run --rm -it --network host ghcr.io/arngory/cii
 ```
 
-`--network host` нужен, чтобы проверялась сеть машины, а не сеть контейнера; `-it` — для меню. Для хопов в `cii route` добавьте `--cap-add NET_RAW`, для баз и логов между запусками — том `-v cii:/data`.
+`--network host` makes cii check the machine's network instead of the container's; `-it` is for the menu. Add `--cap-add NET_RAW` for hops in `cii route` and a volume `-v cii:/data` to keep databases and logs between runs.
 
-Бинарники для Linux (amd64, arm64, armv7, 386, mips/mipsle softfloat, riscv64), macOS и Windows, пакеты `deb`, `rpm` и `apk`, формула Homebrew (`cii.rb`), манифест Scoop (`cii.json`) и `PKGBUILD` для AUR лежат на [странице релиза](https://github.com/arngory/cii/releases/latest). Всё собирается в GitHub Actions из этого репозитория, у каждого файла есть подтверждение происхождения:
+Binaries for Linux (amd64, arm64, armv7, 386, mips/mipsle softfloat, riscv64), macOS and Windows, `deb`, `rpm` and `apk` packages, a Homebrew formula (`cii.rb`), a Scoop manifest (`cii.json`) and an AUR `PKGBUILD` are on the [release page](https://github.com/arngory/cii/releases/latest). Everything is built by GitHub Actions from this repository, and every file carries a provenance attestation:
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS
@@ -62,7 +62,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 gh attestation verify cii-linux-amd64 --repo arngory/cii
 ```
 
-К релизу приложен SBOM `cii.cdx.json` (CycloneDX): из чего собран бинарник. Его аттестацию и происхождение образа проверяют так же:
+The release carries an SBOM, `cii.cdx.json` (CycloneDX): what the binary is built from. Its attestation and the provenance of the image are verified the same way:
 
 ```bash
 gh attestation verify cii-linux-amd64 --repo arngory/cii --predicate-type https://cyclonedx.org/bom
@@ -72,11 +72,11 @@ gh attestation verify cii-linux-amd64 --repo arngory/cii --predicate-type https:
 gh attestation verify oci://ghcr.io/arngory/cii:latest --repo arngory/cii
 ```
 
-Сборка из исходников: `make build` (нужен Go из `go.mod`).
+From source: `make build` (needs the Go version from `go.mod`).
 
-## Автодополнение и man
+## Completion and man
 
-Пакеты `deb`, `rpm`, `apk` и формула Homebrew ставят автодополнение для bash, zsh и fish и страницу `man cii` сами. Для бинарника, скачанного отдельно:
+The `deb`, `rpm` and `apk` packages and the Homebrew formula install completion for bash, zsh and fish and the `man cii` page themselves. For a binary downloaded on its own:
 
 ```bash
 cii completion bash > ~/.local/share/bash-completion/completions/cii

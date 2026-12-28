@@ -1,66 +1,68 @@
-# Каталог NA — Северная Америка
+# NA catalogue — North America
 
-Перенос блока `NA_UnlockTest` из [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Код — `internal/services/region_na.go`, тесты — `region_na_test.go`, идентификаторы уровня B — `internal/clientids/region_nasa.go`. Общие правила — в [NETWORK_POLICY.md](../NETWORK_POLICY.md) и [MODULES.md](../MODULES.md). Каталог выбирается для US и CA.
+[Русская версия](../ru/catalogs/NA.md)
 
-Одна проверка — один запрос. User-Agent честный (`cii/…`), браузерные заголовки `sec-ch-*`, `sec-fetch-*` из RRC не переносились. Где RRC смотрит на конечный адрес после редиректов (`url_effective`), cii запрашивает страницу без перехода (`NoRedirect`) и читает `Location`: движок не отдаёт конечный URL, а переход на чужой домен всё равно заблокировала бы сетевая политика. Незнакомый редирект → `unknown` с адресом в `reason`, а не «да».
+A port of the `NA_UnlockTest` block from [RegionRestrictionCheck](https://github.com/lmc999/RegionRestrictionCheck) (RRC). Code is in `internal/services/region_na.go`, tests in `region_na_test.go`, tier B identifiers in `internal/clientids/region_nasa.go`. General rules are in [NETWORK_POLICY.md](../NETWORK_POLICY.md) and [MODULES.md](../MODULES.md). The catalogue is chosen for US and CA.
 
-«Проверено вживую» — один GET 9 ноября 2026 года из дата-центра в США (AS396982, Сан-Франциско) с UA `cii/…`; так проверялись только запросы уровня A. Ответы прогнаны через функции `Eval`, результат указан в таблице. Для уровня B живых запросов не было: логика взята из RRC и закреплена тестами на синтетических ответах.
+One check is one request. The User-Agent is honest (`cii/…`); RRC's browser headers `sec-ch-*` and `sec-fetch-*` were not carried over. Where RRC looks at the final address after redirects (`url_effective`), cii requests the page without following them (`NoRedirect`) and reads `Location`: the engine does not expose the final URL, and the network policy would block a move to a foreign domain anyway. An unfamiliar redirect gives `unknown` with the address in `reason`, not "yes".
 
-## Включено
+"Verified live" means one GET on 9 November 2026 from a data centre in the US (AS396982, San Francisco) with the UA `cii/…`; only tier A requests were verified this way. The responses were run through the `Eval` functions, and the result is given in the table. There were no live requests for tier B: the logic is taken from RRC and pinned by tests on synthetic responses.
 
-| Сервис | Уровень | Запрос | Логика | Проверено вживую |
+## Included
+
+| Service | Tier | Request | Logic | Verified live |
 |---|---|---|---|---|
-| Paramount+ | A | `GET www.paramountplus.com/` (с редиректами) | `pageProps.region` в `__NEXT_DATA__`: код страны → `yes` со страной; `intl` → `no`; иначе `unknown` | да: `yes (US)` |
-| Acorn TV | A | `GET acorn.tv/` | «not yet available in your»/«unavailable in your» → `no`; ссылка `signup.acorn.tv` при 200 → `yes` | да: `yes` |
-| BritBox | A | `GET www.britbox.com/` без редиректа | `Location` с `locationnotsupported`/`locationnotvalidated`/`britbox.co.uk` → `no`; 200 со словом BritBox → `yes`; другой редирект → `unknown`. Ссылка на `britbox.co.uk` есть и в теле американской страницы, поэтому признак ищется только в `Location` | да: `yes` |
-| Shudder | A | `GET www.shudder.com/` | «not available»/«not yet available»/«403 ERROR» → `no`; 200 со словом Shudder → `yes` | да: `yes` |
-| Fubo TV | A | `GET api.fubo.tv/v3/location` | `NO_SERVICE_IN_COUNTRY` → `no`; `network_allowed` true → `yes`, false → `no`; страна — `country_code2`. RRC шлёт `Origin`/`Referer` сайта, эндпоинт отвечает и без них | да: `yes (US)` |
-| Tubi TV | A | `GET tubitv.com/` | «not currently available in your area» → `no`; `manifest` при 200 → `yes`. RRC запрашивает `/home`, который теперь 301 на `/` | да: `yes` |
-| Pluto TV | A | `GET pluto.tv/` без редиректа | `Location` с `plutotv-is-not-available` → `no`; 200 со словом «Pluto TV» → `yes`, страна из `"region"`; другой редирект → `unknown` | да: `yes (US)` |
-| KOCOWA | A | `GET www.kocowa.com/` | 403 → `no`; 200 со словом KOCOWA → `yes` | да: `yes` |
-| AMC+ | A | `GET www.amcplus.com/` без редиректа | `Location` с `geographic-restriction` или 403 → `no`; 200 со словом «AMC+» → `yes` | да: `yes` |
-| NFL+ | A | `GET www.nfl.com/plus` без редиректа | `Location` с `nfl-game-pass`/`gpi.nfl.com` → `no`; 200 со словом «NFL+» → `yes`. Адрес без завершающего `/`: `/plus/` отвечает 308 на `/plus` | да: `yes` |
-| Philo | A | `GET content-us-east-2-fastly-b.www.philo.com/geo` | `status` SUCCESS → `yes`, FAIL → `no`; страна — `country` | да: `yes (US)` |
-| FXNOW | A | `GET fxnow.fxnetworks.com/` | «is not accessible» → `no`; «FX Movies» при 200 → `yes` | да: `yes` |
-| CW TV | A | `GET www.cwtv.com/` | 403/451 → `no`; 200 со словом «The CW» → `yes` | да: `yes` |
-| A&E TV | A | `GET play.aetv.com/` | страна из заголовка `aetn-country-code` (или cookie `AETN-Country-Code`, как в RRC): US/CA → `yes`, другая → `no`, нет → `unknown`. Первый запрос RRC к `link.theplatform.com` с идентификатором медиа из плеера не переносился: страна сайта видна и без него | да: `yes (US)` |
-| Sling TV | A | `GET www.sling.com/` без редиректа | `Location` с `geo-block` → `no`; 200 со словом Sling → `yes` | да: `yes` |
-| Peacock TV | A | `GET www.peacocktv.com/` без редиректа | `Location` с `unavailable` → `no`; 200 со словом Peacock → `yes`, страна из `"territory"`. Слово `unavailable` есть и в теле обычной страницы, поэтому ищется только в `Location` | да: `yes (US)` |
-| DirecTV Stream | A | `GET stream.directv.com/watchnow` | 403 → `no`; 200 со словом DIRECTV → `yes` | да: `yes` |
-| Hotstar | A | `GET www.hotstar.com/` без редиректа | 403/475 → `no`; страна из cookie `geo=`; US → `no` (сервис закрыт в США); совпадает с регионом в `Location` (`/ca`) → `yes`; иначе `unknown` | да: `geo=US`, `Location: /us` → `no (US)` |
-| CBC Gem | A | `GET www.cbc.ca/g/stats/js/cbc-stats-top.js` | `"country"` CA → `yes`, другая → `no`, нет → `unknown` | нет: `www.cbc.ca` из среды разработки не ответил (сброс потока HTTP/2, затем таймаут) |
-| HBO Max | A | общая проверка (`shared.go`), `GET www.hbomax.com/` с честным UA | страна из cookie `countryCode=`: US или есть в списке `"url":"/xx/yy"` → `yes`; нет в списке → `no`; 403 → `ipblock`; иначе `unknown`. В RRC адрес `www.max.com`, сервис вернулся к имени HBO Max | частично: из дата-центра 403 Akamai → `ipblock` |
-| NBA TV | A | общая проверка (`shared.go`), `GET www.nba.com/watch/` с честным UA | «Service is not available in your region» → `no`; 403 → `ipblock`; 200 → `yes`. В RRC отсутствие фразы = «да», в cii нужен ответ 200 | частично: из дата-центра 403 Akamai → `ipblock` |
-| NBC TV | B | `POST geolocation.digitalsvc.apps.nbcuni.com/geolocation/live/usa` с `Authorization: NBC-Basic key="usa_live"…`, `client: oneapp`, `Origin`/`Referer` `www.nbc.com`, JSON-телом веб-клиента | `restricted` false → `yes`, true → `no`. `app-session-id` — случайный UUID при каждом запуске, как в RRC | нет |
-| encoreTVB | B | `GET edge.api.brightcove.com/playback/v1/accounts/5324042807001/videos/6005570109001` с policy key Brightcove (`Accept: application/json;pk=…`) и `Origin: www.encoretvb.com` | `error_subcode` `CLIENT_GEO` → `no`; 200 с `sources` → `yes`; другой `error_subcode` → `unknown`. В RRC отсутствие ошибки = «да», в cii нужен список источников | нет |
-| Crave | B | `GET capi.9c9media.com/destinations/crave_atexace/…/manifest.mpd?…` с `Origin`/`Referer` `www.crave.ca` | «Geo Constraint Restrictions» → `no`; `video.9c9media.com` при 200 → `yes` | нет |
+| Paramount+ | A | `GET www.paramountplus.com/` (following redirects) | `pageProps.region` in `__NEXT_DATA__`: a country code → `yes` with the country; `intl` → `no`; otherwise `unknown` | yes: `yes (US)` |
+| Acorn TV | A | `GET acorn.tv/` | "not yet available in your"/"unavailable in your" → `no`; a `signup.acorn.tv` link with 200 → `yes` | yes: `yes` |
+| BritBox | A | `GET www.britbox.com/` without following the redirect | `Location` with `locationnotsupported`/`locationnotvalidated`/`britbox.co.uk` → `no`; 200 with the word BritBox → `yes`; another redirect → `unknown`. The body of the American page also links to `britbox.co.uk`, so the sign is looked for only in `Location` | yes: `yes` |
+| Shudder | A | `GET www.shudder.com/` | "not available"/"not yet available"/"403 ERROR" → `no`; 200 with the word Shudder → `yes` | yes: `yes` |
+| Fubo TV | A | `GET api.fubo.tv/v3/location` | `NO_SERVICE_IN_COUNTRY` → `no`; `network_allowed` true → `yes`, false → `no`; the country is `country_code2`. RRC sends the site's `Origin`/`Referer`, the endpoint answers without them too | yes: `yes (US)` |
+| Tubi TV | A | `GET tubitv.com/` | "not currently available in your area" → `no`; `manifest` with 200 → `yes`. RRC requests `/home`, which is now a 301 to `/` | yes: `yes` |
+| Pluto TV | A | `GET pluto.tv/` without following the redirect | `Location` with `plutotv-is-not-available` → `no`; 200 with the words "Pluto TV" → `yes`, the country comes from `"region"`; another redirect → `unknown` | yes: `yes (US)` |
+| KOCOWA | A | `GET www.kocowa.com/` | 403 → `no`; 200 with the word KOCOWA → `yes` | yes: `yes` |
+| AMC+ | A | `GET www.amcplus.com/` without following the redirect | `Location` with `geographic-restriction` or 403 → `no`; 200 with the word "AMC+" → `yes` | yes: `yes` |
+| NFL+ | A | `GET www.nfl.com/plus` without following the redirect | `Location` with `nfl-game-pass`/`gpi.nfl.com` → `no`; 200 with the word "NFL+" → `yes`. The address has no trailing `/`: `/plus/` answers 308 to `/plus` | yes: `yes` |
+| Philo | A | `GET content-us-east-2-fastly-b.www.philo.com/geo` | `status` SUCCESS → `yes`, FAIL → `no`; the country is `country` | yes: `yes (US)` |
+| FXNOW | A | `GET fxnow.fxnetworks.com/` | "is not accessible" → `no`; "FX Movies" with 200 → `yes` | yes: `yes` |
+| CW TV | A | `GET www.cwtv.com/` | 403/451 → `no`; 200 with the words "The CW" → `yes` | yes: `yes` |
+| A&E TV | A | `GET play.aetv.com/` | the country comes from the `aetn-country-code` header (or the `AETN-Country-Code` cookie, as in RRC): US/CA → `yes`, another → `no`, none → `unknown`. RRC's first request to `link.theplatform.com` with a media identifier from the player was not carried over: the site's country is visible without it | yes: `yes (US)` |
+| Sling TV | A | `GET www.sling.com/` without following the redirect | `Location` with `geo-block` → `no`; 200 with the word Sling → `yes` | yes: `yes` |
+| Peacock TV | A | `GET www.peacocktv.com/` without following the redirect | `Location` with `unavailable` → `no`; 200 with the word Peacock → `yes`, the country comes from `"territory"`. The word `unavailable` is also in the body of the ordinary page, so it is looked for only in `Location` | yes: `yes (US)` |
+| DirecTV Stream | A | `GET stream.directv.com/watchnow` | 403 → `no`; 200 with the word DIRECTV → `yes` | yes: `yes` |
+| Hotstar | A | `GET www.hotstar.com/` without following the redirect | 403/475 → `no`; the country comes from the `geo=` cookie; US → `no` (the service is closed in the US); matches the region in `Location` (`/ca`) → `yes`; otherwise `unknown` | yes: `geo=US`, `Location: /us` → `no (US)` |
+| CBC Gem | A | `GET www.cbc.ca/g/stats/js/cbc-stats-top.js` | `"country"` CA → `yes`, another → `no`, none → `unknown` | no: `www.cbc.ca` did not answer from the development environment (HTTP/2 stream reset, then a timeout) |
+| HBO Max | A | shared check (`shared.go`), `GET www.hbomax.com/` with an honest UA | the country comes from the `countryCode=` cookie: US or present in the `"url":"/xx/yy"` list → `yes`; not in the list → `no`; 403 → `ipblock`; otherwise `unknown`. RRC uses `www.max.com`; the service has returned to the name HBO Max | partly: Akamai 403 from a data centre → `ipblock` |
+| NBA TV | A | shared check (`shared.go`), `GET www.nba.com/watch/` with an honest UA | "Service is not available in your region" → `no`; 403 → `ipblock`; 200 → `yes`. In RRC the absence of the phrase = "yes"; cii needs a 200 response | partly: Akamai 403 from a data centre → `ipblock` |
+| NBC TV | B | `POST geolocation.digitalsvc.apps.nbcuni.com/geolocation/live/usa` with `Authorization: NBC-Basic key="usa_live"…`, `client: oneapp`, `Origin`/`Referer` `www.nbc.com` and the web client's JSON body | `restricted` false → `yes`, true → `no`. `app-session-id` is a random UUID on every run, as in RRC | no |
+| encoreTVB | B | `GET edge.api.brightcove.com/playback/v1/accounts/5324042807001/videos/6005570109001` with a Brightcove policy key (`Accept: application/json;pk=…`) and `Origin: www.encoretvb.com` | `error_subcode` `CLIENT_GEO` → `no`; 200 with `sources` → `yes`; another `error_subcode` → `unknown`. In RRC no error = "yes"; cii needs a list of sources | no |
+| Crave | B | `GET capi.9c9media.com/destinations/crave_atexace/…/manifest.mpd?…` with `Origin`/`Referer` `www.crave.ca` | "Geo Constraint Restrictions" → `no`; `video.9c9media.com` with 200 → `yes` | no |
 
-Почему уровень B: NBC TV, encoreTVB и Crave используют ключи, тела или идентификаторы контента, взятые из веб-клиента сервиса, и заголовки `Origin`/`Referer` его сайта. HBO Max и NBA TV остаются в уровне A с честным User-Agent: из дата-центра Akamai отвечает им `403 Access Denied`, и cii показывает это как `ipblock`, а не подменяет UA. Отличить блокировку по UA от блокировки адреса дата-центра можно только запросом с браузерным UA, который в среде разработки не отправлялся; с домашнего адреса ожидается обычный ответ.
+Why tier B: NBC TV, encoreTVB and Crave use keys, bodies or content identifiers taken from the service's web client, and the `Origin`/`Referer` headers of its site. HBO Max and NBA TV stay in tier A with an honest User-Agent: from a data centre Akamai answers them with `403 Access Denied`, and cii shows this as `ipblock` instead of spoofing the UA. Blocking by UA can only be told from blocking of the data centre address by a request with a browser UA, which was not sent in the development environment; an ordinary response is expected from a home address.
 
-NBA TV и Fubo TV есть также в блоке Sport RRC; ESPN+ — тоже, но исключён (см. ниже).
+NBA TV and Fubo TV are also in RRC's Sport block; so is ESPN+, but it is excluded (see below).
 
-## Не включено
+## Not included
 
-| Сервис (функция RRC) | Причина |
+| Service (RRC function) | Reason |
 |---|---|
-| Hulu (`HuluUS`) | уровень C: вход в чужую учётную запись — в RRC зашиты e-mail и пароль, cookie сессии и токен reCAPTCHA Enterprise |
-| ESPN+ (`ESPNPlus`) | уровень C: `subject_token` чужой сессии устройства из файла `cookies`, который RRC скачивает с GitHub при каждом запуске; затем цепочка из двух запросов |
-| FOX (`Fox`) | запрос фрагмента видео (`.ts`) по зашитому адресу с идентификатором чужой сессии воспроизведения (`pbs=`): это скачивание контента по чужой сессии, а не проверка страницы |
-| Discovery+ (`DiscoveryPlus`) | цепочка из трёх запросов (`bootstrapInfo` → анонимный токен → каталог с cookie токена). Движок `probe` выполняет только заранее заданные запросы и не передаёт значения из одного ответа в другой |
-| TLC GO (`TLCGO`) | цепочка: анонимный токен из первого ответа передаётся во второй |
-| MGM+ (`EPIX`) | цепочка: `session_token` из `POST /v2/sessions` (с `apikey` веб-клиента) передаётся в GraphQL `PlayFlow` |
-| Starz (`Starz`) | цепочка: значение из первого ответа передаётся во второй как `AuthTokenAuthorization` |
-| SonyLIV (`SonyLiv`) | цепочка из трёх запросов с JWT со страницы. Страница сама по себе ненадёжна: она рендерится на сервере и содержит геоданные сервера рендеринга (вживую — IP 35.187.x, Чикаго, а не адрес клиента), поэтому упрощённая проверка дала бы ложное «да» |
-| MathsSpot Roblox (`GameTest_MathsSpot`) | путь API и версия фронтенда берутся со страницы, затем `startSession` облачного гейминга now.gg со случайными идентификаторами — цепочка и создание игровой сессии |
-| Meta AI (`WebTest_MetaAI`) | `www.meta.ai` отвечает 403 со страницей JS-проверки (`__rd_verify_…?challenge=3`); прохождение такой проверки — обход антибот-защиты (уровень C) |
-| Crunchyroll (`Crunchyroll`) | RRC проверяет не Crunchyroll, а сторонний геосервис `c.evidon.com/geo/country.js` (страна = US → «да»); о доступности Crunchyroll ответ ничего не говорит |
-| Crackle (`Crackle`) | сервис закрыт: `prod-api.crackle.com` не разрешается в DNS, у `www.crackle.com` CNAME на CloudFront без адреса (проверено 9 ноября 2026) |
-| Popcornflix (`Popcornflix`) | эндпоинт RRC `popcornflix-prod.cloud.seachange.com` — NXDOMAIN; сайт `popcornflix.com` жив, но признака геоблокировки на нём не найдено |
-| KBS America (`KBSAmerican`) | закомментирован в самом RRC |
+| Hulu (`HuluUS`) | tier C: signing in to someone else's account; RRC hard-codes an e-mail and password, session cookies and a reCAPTCHA Enterprise token |
+| ESPN+ (`ESPNPlus`) | tier C: the `subject_token` of someone else's device session from the `cookies` file, which RRC downloads from GitHub on every run; then a chain of two requests |
+| FOX (`Fox`) | a request for a video fragment (`.ts`) at a hard-coded address with the identifier of someone else's playback session (`pbs=`): this downloads content on someone else's session rather than checking a page |
+| Discovery+ (`DiscoveryPlus`) | a chain of three requests (`bootstrapInfo` → anonymous token → catalogue with the token cookie). The `probe` engine only runs requests defined in advance and does not pass values from one response to another |
+| TLC GO (`TLCGO`) | a chain: the anonymous token from the first response is passed to the second |
+| MGM+ (`EPIX`) | a chain: the `session_token` from `POST /v2/sessions` (with the web client's `apikey`) is passed to the GraphQL `PlayFlow` |
+| Starz (`Starz`) | a chain: a value from the first response is passed to the second as `AuthTokenAuthorization` |
+| SonyLIV (`SonyLiv`) | a chain of three requests with a JWT from the page. The page alone is unreliable: it is rendered on the server and contains the geodata of the rendering server (live: IP 35.187.x, Chicago, not the client's address), so a simplified check would give a false "yes" |
+| MathsSpot Roblox (`GameTest_MathsSpot`) | the API path and frontend version are taken from the page, then `startSession` of now.gg cloud gaming with random identifiers: a chain that creates a game session |
+| Meta AI (`WebTest_MetaAI`) | `www.meta.ai` answers 403 with a JS challenge page (`__rd_verify_…?challenge=3`); passing such a challenge means bypassing anti-bot protection (tier C) |
+| Crunchyroll (`Crunchyroll`) | RRC checks not Crunchyroll but the third-party geo service `c.evidon.com/geo/country.js` (country = US → "yes"); the response says nothing about Crunchyroll's availability |
+| Crackle (`Crackle`) | the service is closed: `prod-api.crackle.com` does not resolve in DNS, `www.crackle.com` has a CNAME to CloudFront without an address (verified on 9 November 2026) |
+| Popcornflix (`Popcornflix`) | RRC's endpoint `popcornflix-prod.cloud.seachange.com` is NXDOMAIN; the site `popcornflix.com` is alive, but no sign of geoblocking was found on it |
+| KBS America (`KBSAmerican`) | commented out in RRC itself |
 
-## Ограничения и открытые вопросы
+## Limitations and open questions
 
-- Hotstar проверен только из США (сервис там закрыт); путь `yes` для Канады взят из RRC (`Location` с `/ca` и `geo=CA`).
-- Pluto TV, BritBox, AMC+, NFL+, Sling и Peacock проверены только на «да» из США; формат редиректа «нет» взят из RRC. Если вне США первым редиректом окажется промежуточный адрес, проверка вернёт `unknown` с адресом редиректа, а не ложный ответ.
-- HBO Max, Paramount+, Hotstar, NBA TV, Fubo TV, Acorn TV, BritBox, Shudder и AMC+ входят и в другие каталоги; реализация у них одна (`internal/services/shared.go`), и при `--catalog all` каждый запрос уходит один раз.
-- Проверки уровня B вживую не запускались; при смене ключей или API они дают `unknown`/`error`, а не ложное «да».
+- Hotstar was only verified from the US (where the service is closed); the `yes` path for Canada is taken from RRC (`Location` with `/ca` and `geo=CA`).
+- Pluto TV, BritBox, AMC+, NFL+, Sling and Peacock were only verified for "yes" from the US; the format of the "no" redirect is taken from RRC. If the first redirect outside the US turns out to be an intermediate address, the check returns `unknown` with the redirect address, not a false answer.
+- HBO Max, Paramount+, Hotstar, NBA TV, Fubo TV, Acorn TV, BritBox, Shudder and AMC+ are in other catalogues too; they share one implementation (`internal/services/shared.go`), and with `--catalog all` each request is sent once.
+- Tier B checks were not run live; if keys or APIs change, they give `unknown`/`error`, not a false "yes".
