@@ -50,3 +50,22 @@ jobs:
           go test -count=1 -v -run TestPing ./internal/netx
         env:
           CII_TEST_NARROW_MTU: "1300"
+      - name: Path MTU from this runner and probes through a narrow interface
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          go build -o cii ./cmd/cii
+          ./cii censor --mode transport --mask --debug --no-log | grep -A1 -E 'Path MTU|QUIC|NAT' || true
+          sudo ./cii censor --mode transport --mask --debug --no-log | grep -A1 'Path MTU' || true
+          if=$(route -n get default | awk '/interface:/{print $2}')
+          sudo ifconfig "$if" mtu 1300
+          sudo ifconfig "$if" inet6 2001:db8::2 prefixlen 64 alias
+          sudo route -n add -net 192.0.2.0/24 -interface "$if"
+          sudo arp -s 192.0.2.1 02:11:22:33:44:55
+          sudo ndp -s 2001:db8::1 02:11:22:33:44:55
+          sleep 3
+          go test -c -o netx.test ./internal/netx
+          ./netx.test -test.v -test.run TestEchoThroughNarrowInterface
+          sudo CII_TEST_NARROW_MTU=1300 ./netx.test -test.v -test.run TestEchoThroughNarrowInterface
+          ./cii censor --mode transport --mask --debug --no-log | grep -A1 'Path MTU' || true
+        env:
+          CII_TEST_NARROW_MTU: "1300"
